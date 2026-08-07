@@ -1,0 +1,126 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+import '../models/pnr_status.dart';
+import '../models/train_info.dart';
+import '../models/live_status.dart';
+import '../models/train_history.dart';
+import '../models/search_result.dart';
+import '../models/availability.dart';
+import '../models/fare.dart';
+
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+
+  ApiException(this.message, {this.statusCode});
+
+  @override
+  String toString() => message;
+}
+
+class ApiService {
+  static const _timeout = Duration(seconds: 15);
+  static const baseUrl = 'https://squid-app-plx4l.ondigitalocean.app/api';
+
+  Future<Map<String, dynamic>> _get(String path) async {
+    late final http.Response response;
+    try {
+      response = await http.get(Uri.parse('$baseUrl$path')).timeout(_timeout);
+    } on TimeoutException {
+      throw ApiException('The request timed out. Check your connection and try again.');
+    } catch (e) {
+      throw ApiException('Could not reach the server. Please try again.');
+    }
+
+    Map<String, dynamic> body;
+    try {
+      body = json.decode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException('Unexpected response from server.', statusCode: response.statusCode);
+    }
+
+    if (response.statusCode != 200 || body['success'] != true) {
+      final message = body['error']?.toString() ?? body['message']?.toString() ?? 'Request failed.';
+      throw ApiException(message, statusCode: response.statusCode);
+    }
+
+    return body;
+  }
+
+  Future<PnrStatus> checkPNRStatus(String pnr) async {
+    final body = await _get('/pnr/$pnr');
+    return PnrStatus.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<TrainInfo> getTrainInfo(String trainNo) async {
+    final body = await _get('/train/$trainNo');
+    return TrainInfo.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<LiveStatus> trackTrain(String trainNo, String date) async {
+    final url = 'https://api.railradar.in/v1/trains/$trainNo/live${date.isNotEmpty ? '?date=$date' : ''}';
+    
+    late final http.Response response;
+    try {
+      response = await http.get(
+        Uri.parse(url),
+        headers: {'Authorization': 'Bearer rg_5175748b73d94b0fa785f5ae5a112435'},
+      ).timeout(_timeout);
+    } on TimeoutException {
+      throw ApiException('The request timed out. Check your connection and try again.');
+    } catch (e) {
+      throw ApiException('Could not reach the server. Please try again.');
+    }
+
+    Map<String, dynamic> body;
+    try {
+      body = json.decode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException('Unexpected response from server.', statusCode: response.statusCode);
+    }
+
+    if (response.statusCode != 200 || body['success'] != true) {
+      final message = body['error']?.toString() ?? body['message']?.toString() ?? 'Request failed.';
+      throw ApiException(message, statusCode: response.statusCode);
+    }
+
+    return LiveStatus.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<TrainHistory> getTrainHistory(String trainNo, String date) async {
+    final body = await _get('/train/$trainNo/history?date=$date');
+    return TrainHistory.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<List<TrainSearchResult>> searchTrainBetweenStations(String from, String to) async {
+    final body = await _get('/search?from=$from&to=$to');
+    final data = body['data'] as List<dynamic>? ?? [];
+    return data.map((t) => TrainSearchResult.fromJson(t as Map<String, dynamic>)).toList();
+  }
+
+  Future<Availability> getAvailability(
+    String trainNo,
+    String from,
+    String to,
+    String date,
+    String travelClass,
+    String quota,
+  ) async {
+    final body = await _get('/availability?trainNo=$trainNo&from=$from&to=$to&date=$date&coach=$travelClass&quota=$quota');
+    return Availability.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<FareBreakdown> fareLookup(
+    String trainNo,
+    String from,
+    String to,
+    String date,
+    String travelClass,
+    String quota,
+  ) async {
+    final body = await _get('/fare?trainNo=$trainNo&from=$from&to=$to&date=$date&class=$travelClass&quota=$quota');
+    return FareBreakdown.fromJson(body['data'] as Map<String, dynamic>);
+  }
+}

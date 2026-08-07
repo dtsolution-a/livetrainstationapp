@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:provider/provider.dart';
+
+import 'theme/app_theme.dart';
+import 'services/api_service.dart';
+import 'services/history_service.dart';
+import 'services/profile_service.dart';
+import 'providers/pnr_provider.dart';
+import 'providers/live_tracking_provider.dart';
+import 'providers/search_provider.dart';
+import 'screens/main_screen.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'screens/onboarding_screen.dart';
+import 'providers/theme_provider.dart';
+import 'services/alarm_service.dart';
+import 'screens/alarm_trigger_screen.dart';
+
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Hive
+  await Hive.initFlutter();
+  await Hive.openBox('pnr_history');
+  await Hive.openBox('train_history');
+  await Hive.openBox('station_history');
+  await Hive.openBox('route_history');
+
+  // Initialize Google Mobile Ads SDK
+  await MobileAds.instance.initialize();
+
+  final hasOnboarded = await ProfileService().hasOnboarded();
+
+  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const InitializationSettings initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
+  
+  await flutterLocalNotificationsPlugin.initialize(
+    settings: initializationSettings,
+    onDidReceiveNotificationResponse: (NotificationResponse response) {
+      if (response.payload != null && response.payload!.startsWith('ALARM_')) {
+        final parts = response.payload!.split('_');
+        if (parts.length == 3) {
+           NavigationService.navigatorKey.currentState?.push(
+             MaterialPageRoute(builder: (_) => AlarmTriggerScreen(stationName: parts[1], distance: double.tryParse(parts[2]) ?? 0.0))
+           );
+        }
+      }
+    },
+  );
+
+  await AlarmService().initializeService();
+
+  runApp(
+    MultiProvider(
+      providers: [
+        Provider<ApiService>(create: (_) => ApiService()),
+        Provider<HistoryService>(create: (_) => HistoryService()),
+        ChangeNotifierProxyProvider<ApiService, PnrProvider>(
+          create: (ctx) => PnrProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
+          update: (ctx, api, previous) => previous ?? PnrProvider(api, ctx.read<HistoryService>()),
+        ),
+        ChangeNotifierProxyProvider<ApiService, LiveTrackingProvider>(
+          create: (ctx) => LiveTrackingProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
+          update: (ctx, api, previous) => previous ?? LiveTrackingProvider(api, ctx.read<HistoryService>()),
+        ),
+        ChangeNotifierProxyProvider<ApiService, SearchProvider>(
+          create: (ctx) => SearchProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
+          update: (ctx, api, previous) => previous ?? SearchProvider(api, ctx.read<HistoryService>()),
+        ),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ],
+      child: RailSathiApp(startOnboarded: hasOnboarded),
+    ),
+  );
+}
+
+class RailSathiApp extends StatefulWidget {
+  final bool startOnboarded;
+
+  const RailSathiApp({super.key, required this.startOnboarded});
+
+  @override
+  State<RailSathiApp> createState() => _RailSathiAppState();
+}
+
+class _RailSathiAppState extends State<RailSathiApp> {
+  late bool _onboarded = widget.startOnboarded;
+
+  @override
+  Widget build(BuildContext context) {
+    final themeMode = context.watch<ThemeProvider>().themeMode;
+    return MaterialApp(
+      title: 'Rail Sathi',
+      debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      navigatorKey: NavigationService.navigatorKey,
+      home: _onboarded
+          ? const MainScreen()
+          : OnboardingScreen(onDone: () => setState(() => _onboarded = true)),
+    );
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:railkit.rajivdubey.dev)",
+      "WebFetch(domain:indianrailapi.com)"
+    ]
+  }
+}

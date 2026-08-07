@@ -1,0 +1,10 @@
+{
+  "description": "Streamline project management by enabling teams to create, assign, and track tasks efficiently, enhancing collaboration and productivity.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
