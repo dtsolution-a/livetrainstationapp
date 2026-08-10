@@ -14,6 +14,7 @@ class LiveTrainResultScreen extends StatefulWidget {
   final String date;
   final String? boardStationCode;
   final String? destStationCode;
+  final bool initialIsGpsEstimate;
 
   const LiveTrainResultScreen({
     super.key,
@@ -22,6 +23,7 @@ class LiveTrainResultScreen extends StatefulWidget {
     required this.date,
     this.boardStationCode,
     this.destStationCode,
+    this.initialIsGpsEstimate = false,
   });
 
   @override
@@ -30,6 +32,7 @@ class LiveTrainResultScreen extends StatefulWidget {
 
 class _LiveTrainResultScreenState extends State<LiveTrainResultScreen> {
   late LiveStatus _currentData;
+  late bool _isGpsEstimate;
   bool _isRefreshing = false;
   bool _isCardExpanded = false;
   String _currentStatusText = 'Location unknown';
@@ -39,21 +42,25 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen> {
   void initState() {
     super.initState();
     _currentData = widget.initialData;
+    _isGpsEstimate = widget.initialIsGpsEstimate;
   }
 
   Future<void> _handleRefresh() async {
     if (_isRefreshing) return;
     setState(() => _isRefreshing = true);
-    
+
     final provider = context.read<LiveTrackingProvider>();
     final freshData = await provider.trackTrain(widget.trainNumber, widget.date);
-    
+
     if (mounted) {
       if (freshData != null) {
-        setState(() => _currentData = freshData);
+        setState(() {
+          _currentData = freshData;
+          _isGpsEstimate = provider.isGpsEstimate;
+        });
       }
       setState(() => _isRefreshing = false);
-      
+
       // Force scroll to current station and show tooltip
       _timelineKey.currentState?.showRefreshTooltip();
     }
@@ -170,21 +177,47 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       color: theme.colorScheme.primary, // Dark green shade (light green in dark mode)
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              '${_currentData.trainNumber} · ${_currentData.trainName}',
-              style: TextStyle(color: fgColor, fontSize: 18, fontWeight: FontWeight.bold),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  '${_currentData.trainNumber} · ${_currentData.trainName}',
+                  style: TextStyle(color: fgColor, fontSize: 18, fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Icon(Icons.close, color: fgColor, size: 24),
+              ),
+            ],
+          ),
+          if (_isGpsEstimate) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.gps_fixed_rounded, color: fgColor, size: 12),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Offline · GPS estimate',
+                    style: TextStyle(color: fgColor, fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
             ),
-          ),
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Icon(Icons.close, color: fgColor, size: 24),
-          ),
+          ],
         ],
       ),
     );

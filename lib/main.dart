@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -7,9 +8,12 @@ import 'theme/app_theme.dart';
 import 'services/api_service.dart';
 import 'services/history_service.dart';
 import 'services/profile_service.dart';
+import 'services/route_cache_service.dart';
+import 'services/gps_tracking_service.dart';
 import 'providers/pnr_provider.dart';
 import 'providers/live_tracking_provider.dart';
 import 'providers/search_provider.dart';
+import 'providers/alarm_provider.dart';
 import 'screens/main_screen.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'screens/onboarding_screen.dart';
@@ -28,6 +32,7 @@ void main() async {
   await Hive.openBox('train_history');
   await Hive.openBox('station_history');
   await Hive.openBox('route_history');
+  await Hive.openBox('route_cache');
 
   // Initialize Google Mobile Ads SDK
   await MobileAds.instance.initialize();
@@ -41,11 +46,20 @@ void main() async {
     settings: initializationSettings,
     onDidReceiveNotificationResponse: (NotificationResponse response) {
       if (response.payload != null && response.payload!.startsWith('ALARM_')) {
-        final parts = response.payload!.split('_');
-        if (parts.length == 3) {
-           NavigationService.navigatorKey.currentState?.push(
-             MaterialPageRoute(builder: (_) => AlarmTriggerScreen(stationName: parts[1], distance: double.tryParse(parts[2]) ?? 0.0))
-           );
+        try {
+          final data = jsonDecode(response.payload!.substring('ALARM_'.length)) as Map<String, dynamic>;
+          NavigationService.navigatorKey.currentState?.push(
+            MaterialPageRoute(builder: (_) => AlarmTriggerScreen(
+              stationName: data['station']?.toString() ?? '',
+              distance: (data['distance'] as num?)?.toDouble() ?? 0.0,
+              isGpsEstimate: data['gps'] == true,
+              trainNo: data['trainNo']?.toString(),
+              date: data['date']?.toString(),
+              destCode: data['destCode']?.toString(),
+            )),
+          );
+        } catch (_) {
+          // Malformed/legacy payload: don't crash the notification tap.
         }
       }
     },
@@ -58,13 +72,28 @@ void main() async {
       providers: [
         Provider<ApiService>(create: (_) => ApiService()),
         Provider<HistoryService>(create: (_) => HistoryService()),
+        Provider<RouteCacheService>(create: (_) => RouteCacheService()),
+        Provider<GpsTrackingService>(create: (_) => GpsTrackingService()),
+        Provider<AlarmService>(create: (_) => AlarmService()),
+        ChangeNotifierProvider<AlarmProvider>(create: (ctx) => AlarmProvider(ctx.read<AlarmService>())),
         ChangeNotifierProxyProvider<ApiService, PnrProvider>(
           create: (ctx) => PnrProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
           update: (ctx, api, previous) => previous ?? PnrProvider(api, ctx.read<HistoryService>()),
         ),
         ChangeNotifierProxyProvider<ApiService, LiveTrackingProvider>(
-          create: (ctx) => LiveTrackingProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
-          update: (ctx, api, previous) => previous ?? LiveTrackingProvider(api, ctx.read<HistoryService>()),
+          create: (ctx) => LiveTrackingProvider(
+            ctx.read<ApiService>(),
+            ctx.read<HistoryService>(),
+            ctx.read<RouteCacheService>(),
+            ctx.read<GpsTrackingService>(),
+          ),
+          update: (ctx, api, previous) => previous ??
+              LiveTrackingProvider(
+                api,
+                ctx.read<HistoryService>(),
+                ctx.read<RouteCacheService>(),
+                ctx.read<GpsTrackingService>(),
+              ),
         ),
         ChangeNotifierProxyProvider<ApiService, SearchProvider>(
           create: (ctx) => SearchProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),

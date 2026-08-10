@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/alarm_provider.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
@@ -14,12 +16,34 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   String? _searchMode;
   String? _liveMode;
   String? _pendingQuery;
   int _navRequestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The background service can clear an alarm (reached/triggered) while
+    // the app is backgrounded; re-sync so the UI doesn't show a stale
+    // "active" state when the user comes back.
+    if (state == AppLifecycleState.resumed) {
+      context.read<AlarmProvider>().refresh();
+    }
+  }
 
   /// Called by HomeScreen's quick-access grid / search bar to jump to a
   /// specific tab, optionally opening it on a specific sub-tab (e.g. Live
@@ -71,24 +95,31 @@ class _MainScreenState extends State<MainScreen> {
         showUnselectedLabels: true,
         selectedFontSize: 12,
         unselectedFontSize: 12,
-        items: const [
-          BottomNavigationBarItem(
+        items: [
+          const BottomNavigationBarItem(
             icon: Icon(Icons.home_rounded),
             label: 'Home',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.search_rounded),
             label: 'Search',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.radar_rounded),
+            icon: Consumer<AlarmProvider>(
+              builder: (context, alarm, child) => Badge(
+                isLabelVisible: alarm.isActive,
+                smallSize: 8,
+                child: child,
+              ),
+              child: const Icon(Icons.radar_rounded),
+            ),
             label: 'Live',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.confirmation_number_rounded),
             label: 'Bookings',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.person_rounded),
             label: 'Profile',
           ),

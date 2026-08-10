@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../providers/alarm_provider.dart';
 import '../providers/live_tracking_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/active_alarm_card.dart';
 import '../widgets/ad_placeholder.dart';
 import '../widgets/train_field.dart';
 import '../widgets/premium_card.dart';
@@ -112,6 +114,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         date: data.date.isNotEmpty ? data.date : _apiDate,
         boardStationCode: widget.boardStationCode,
         destStationCode: widget.destStationCode,
+        initialIsGpsEstimate: provider.isGpsEstimate,
       )));
     } else if (context.mounted) {
       // Intelligent fallback: if live tracking fails, fetch train route/schedule instead
@@ -175,11 +178,28 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       padding: const EdgeInsets.all(24.0),
       child: Column(
         children: [
+          Consumer<AlarmProvider>(
+            builder: (context, alarm, _) {
+              if (!alarm.isActive) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: ActiveAlarmCard(
+                  alarm: alarm,
+                  onTap: () => setState(() => _trainNo = alarm.trainNo ?? _trainNo),
+                ),
+              );
+            },
+          ),
           PremiumCard(
             margin: EdgeInsets.zero,
             child: Column(
               children: [
                 TrainField(
+                  // Autocomplete only reads `initialValue` once on creation,
+                  // so rekey when we programmatically change _trainNo (e.g.
+                  // tapping the active-alarm card) or the field's displayed
+                  // text silently wouldn't update.
+                  key: ValueKey('trainField-$_trainNo'),
                   label: 'Train Number or Name',
                   initialValue: _trainNo,
                   onChanged: (v) => _trainNo = v,

@@ -44,6 +44,14 @@ class CurrentLocation {
       segmentProgress: (json['segmentProgress'] as num?)?.toDouble() ?? 0.0,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'stationCode': stationCode,
+        'sequence': sequence,
+        'status': status,
+        'isHalt': isHalt,
+        'segmentProgress': segmentProgress,
+      };
 }
 
 class RouteStation {
@@ -94,6 +102,22 @@ class RouteStation {
       platform: json['platform']?.toString(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'sequence': sequence,
+        'stationCode': stationCode,
+        'stationName': stationName,
+        'isHalt': isHalt,
+        'scheduledArrival': scheduledArrival,
+        'scheduledDeparture': scheduledDeparture,
+        'actualArrival': actualArrival,
+        'actualDeparture': actualDeparture,
+        'delayArrival': delayArrival,
+        'delayDeparture': delayDeparture,
+        'status': status,
+        'distance': distance,
+        'platform': platform,
+      };
 }
 
 class LiveStatus {
@@ -126,6 +150,32 @@ class LiveStatus {
       route: (json['route'] as List<dynamic>? ?? [])
           .map((t) => RouteStation.fromJson(t as Map<String, dynamic>))
           .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'trainNumber': trainNumber,
+        'trainName': trainName,
+        'startDate': date,
+        'lastUpdatedAt': lastUpdate,
+        'status': statusNote,
+        'currentLocation': currentLocation.toJson(),
+        'route': route.map((r) => r.toJson()).toList(),
+      };
+
+  LiveStatus copyWith({
+    String? lastUpdate,
+    String? statusNote,
+    CurrentLocation? currentLocation,
+  }) {
+    return LiveStatus(
+      trainNumber: trainNumber,
+      trainName: trainName,
+      date: date,
+      lastUpdate: lastUpdate ?? this.lastUpdate,
+      statusNote: statusNote ?? this.statusNote,
+      currentLocation: currentLocation ?? this.currentLocation,
+      route: route,
     );
   }
 }

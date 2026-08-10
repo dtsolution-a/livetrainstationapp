@@ -1,13 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/alarm_service.dart';
+import '../services/route_cache_service.dart';
 
 class AlarmTriggerScreen extends StatefulWidget {
   final String stationName;
   final double distance;
+  final bool isGpsEstimate;
 
-  const AlarmTriggerScreen({super.key, required this.stationName, required this.distance});
+  /// Present only when the alarm carried its full context through the
+  /// notification payload (current app version always does). Needed to
+  /// re-arm on Snooze; if absent (e.g. a stale notification from before an
+  /// app update), Snooze is simply hidden rather than guessing.
+  final String? trainNo;
+  final String? date;
+  final String? destCode;
+
+  const AlarmTriggerScreen({
+    super.key,
+    required this.stationName,
+    required this.distance,
+    this.isGpsEstimate = false,
+    this.trainNo,
+    this.date,
+    this.destCode,
+  });
 
   @override
   State<AlarmTriggerScreen> createState() => _AlarmTriggerScreenState();
@@ -16,12 +34,15 @@ class AlarmTriggerScreen extends StatefulWidget {
 class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTickerProviderStateMixin {
   final AudioPlayer _audioPlayer = AudioPlayer();
   late AnimationController _animationController;
+  bool _busy = false;
+
+  bool get _canSnooze => widget.trainNo != null && widget.destCode != null;
 
   @override
   void initState() {
     super.initState();
     _playAlarm();
-    
+
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
@@ -29,26 +50,52 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
   }
 
   void _playAlarm() async {
-    _audioPlayer.setReleaseMode(ReleaseMode.loop);
-    // Ideally play a local asset, e.g. await _audioPlayer.play(AssetSource('audio/alarm.mp3'));
-    // Since we don't have an asset, we rely on vibration.
-    bool? hasVibrator = await Vibration.hasVibrator();
+    await _audioPlayer.setReleaseMode(ReleaseMode.loop);
+    try {
+      await _audioPlayer.play(AssetSource('audio/alarm.wav'));
+    } catch (_) {
+      // Audio device unavailable (silent/DND edge cases) — vibration below
+      // still carries the alert.
+    }
+    final hasVibrator = await Vibration.hasVibrator();
     if (hasVibrator == true) {
       Vibration.vibrate(pattern: [500, 1000, 500, 1000], repeat: 1);
     }
   }
 
-  void _stopAlarm() async {
+  Future<void> _stopEffects() async {
     await _audioPlayer.stop();
     Vibration.cancel();
-    
-    // Clear alarm preferences
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('alarm_train_no');
-    
-    if (mounted) {
-      Navigator.pop(context);
-    }
+  }
+
+  Future<void> _dismiss() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await _stopEffects();
+    // Single writer: AlarmService owns every alarm-related prefs key, so
+    // dismiss always leaves a fully clean state, never a partial one.
+    await AlarmService().stopAlarm();
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _snooze() async {
+    if (_busy || !_canSnooze) return;
+    setState(() => _busy = true);
+    await _stopEffects();
+
+    // Re-arm with a tighter buffer so it fires again soon rather than not
+    // at all; carry forward whatever route we still have cached so GPS
+    // fallback keeps working through the snooze window too.
+    final cachedRoute = RouteCacheService().get(widget.trainNo!, widget.date ?? '');
+    await AlarmService().startAlarm(
+      widget.trainNo!,
+      widget.date ?? '',
+      widget.destCode!,
+      2.0,
+      destStationName: widget.stationName,
+      routeSnapshot: cachedRoute,
+    );
+    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -90,9 +137,23 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
                 style: TextStyle(fontSize: 20, color: Colors.white.withValues(alpha: 0.9)),
                 textAlign: TextAlign.center,
               ),
+              if (widget.isGpsEstimate) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'Based on GPS estimate (offline)',
+                    style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
               const SizedBox(height: 48),
               ElevatedButton.icon(
-                onPressed: _stopAlarm,
+                onPressed: _busy ? null : _dismiss,
                 icon: const Icon(Icons.stop, color: Colors.red),
                 label: const Text('DISMISS ALARM', style: TextStyle(color: Colors.red, fontSize: 18, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
@@ -101,6 +162,14 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                 ),
               ),
+              if (_canSnooze) ...[
+                const SizedBox(height: 16),
+                TextButton.icon(
+                  onPressed: _busy ? null : _snooze,
+                  icon: const Icon(Icons.snooze_rounded, color: Colors.white),
+                  label: const Text('Snooze 2 km', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
+              ],
             ],
           ),
         ),

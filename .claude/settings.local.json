@@ -3,7 +3,27 @@
     "allow": [
       "WebSearch",
       "WebFetch(domain:railkit.rajivdubey.dev)",
-      "WebFetch(domain:indianrailapi.com)"
+      "WebFetch(domain:indianrailapi.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(curl -sL -o /tmp_stations_geo_raw.json \"https://raw.githubusercontent.com/datameet/railways/master/stations.json\" -w \"HTTP:%{http_code} SIZE:%{size_download}\\\\n\")",
+      "Bash(ls -la /tmp_stations_geo_raw.json)",
+      "Bash(head -c 300 /tmp_stations_geo_raw.json)",
+      "Bash(curl -sL -o 'C:\\\\Users\\\\tejas\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\E--androidproject-FlutterProject-raiilsaathi\\\\1bfde237-0311-4810-ae45-a81671cbcad6\\\\scratchpad/stations_geo_raw.json' https://raw.githubusercontent.com/datameet/railways/master/stations.json -w 'HTTP:%{http_code} SIZE:%{size_download}\\\\n')",
+      "Bash(ls -la 'C:\\\\Users\\\\tejas\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\E--androidproject-FlutterProject-raiilsaathi\\\\1bfde237-0311-4810-ae45-a81671cbcad6\\\\scratchpad/stations_geo_raw.json')",
+      "Bash(head -c 500 'C:\\\\Users\\\\tejas\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\E--androidproject-FlutterProject-raiilsaathi\\\\1bfde237-0311-4810-ae45-a81671cbcad6\\\\scratchpad/stations_geo_raw.json')",
+      "Bash(cd \"E:\\\\androidproject\\\\FlutterProject\\\\raiilsaathi\")",
+      "Bash(node -e ' *)",
+      "Bash(ls -la assets/data/stations_geo.json)",
+      "Bash(head -c 300 assets/data/stations_geo.json)",
+      "Bash(flutter pub *)",
+      "Bash(flutter analyze *)",
+      "Bash(curl -sI \"https://raw.githubusercontent.com/datameet/railways/master/schedules.json\" -w \"HTTP:%{http_code}\\\\n\")",
+      "Bash(curl -sI \"https://api.github.com/repos/datameet/railways/contents/schedules.json\" -w \"HTTP:%{http_code}\\\\n\")",
+      "Bash(curl -sL -o 'C:\\\\Users\\\\tejas\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\E--androidproject-FlutterProject-raiilsaathi\\\\1bfde237-0311-4810-ae45-a81671cbcad6\\\\scratchpad/schedules_raw.json' https://raw.githubusercontent.com/datameet/railways/master/schedules.json)",
+      "Bash(ls -la 'C:\\\\Users\\\\tejas\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\E--androidproject-FlutterProject-raiilsaathi\\\\1bfde237-0311-4810-ae45-a81671cbcad6\\\\scratchpad/schedules_raw.json')",
+      "Bash(head -c 1500 'C:\\\\Users\\\\tejas\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\E--androidproject-FlutterProject-raiilsaathi\\\\1bfde237-0311-4810-ae45-a81671cbcad6\\\\scratchpad/schedules_raw.json')",
+      "Bash(mkdir -p assets/audio)",
+      "Bash(flutter build *)"
     ]
   }
 }

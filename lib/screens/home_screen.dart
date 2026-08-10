@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'dart:async';
-import 'dart:io';
 
 import '../models/user_profile.dart';
+import '../providers/alarm_provider.dart';
 import '../services/profile_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/active_alarm_card.dart';
 import '../widgets/ad_placeholder.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
@@ -187,6 +189,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
+              ),
+
+              Consumer<AlarmProvider>(
+                builder: (context, alarm, _) {
+                  if (!alarm.isActive) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+                    child: ActiveAlarmCard(
+                      alarm: alarm,
+                      onTap: () => widget.onNavigate(2, mode: 'train', query: alarm.trainNo),
+                    ),
+                  );
+                },
               ),
 
               const SizedBox(height: 10), // Added to prevent banner from touching the card above it
