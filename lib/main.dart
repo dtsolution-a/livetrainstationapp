@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'theme/app_theme.dart';
 import 'services/api_service.dart';
@@ -14,14 +15,47 @@ import 'providers/pnr_provider.dart';
 import 'providers/live_tracking_provider.dart';
 import 'providers/search_provider.dart';
 import 'providers/alarm_provider.dart';
-import 'screens/main_screen.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'screens/onboarding_screen.dart';
 import 'providers/theme_provider.dart';
 import 'services/alarm_service.dart';
 import 'screens/alarm_trigger_screen.dart';
+import 'screens/splash_screen.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+
+String? pendingAlarmPayload;
+
+void handleNotificationPayload(String? payload) {
+  if (payload != null && payload.startsWith('ALARM_')) {
+    if (NavigationService.navigatorKey.currentState != null) {
+      try {
+        final data = jsonDecode(payload.substring('ALARM_'.length)) as Map<String, dynamic>;
+        NavigationService.navigatorKey.currentState!.push(
+          MaterialPageRoute(builder: (_) => AlarmTriggerScreen(
+            stationName: data['station']?.toString() ?? '',
+            distance: (data['distance'] as num?)?.toDouble() ?? 0.0,
+            isGpsEstimate: data['gps'] == true,
+            trainNo: data['trainNo']?.toString(),
+            date: data['date']?.toString(),
+            destCode: data['destCode']?.toString(),
+          )),
+        );
+      } catch (_) {
+        // Malformed/legacy payload: don't crash.
+      }
+    } else {
+      pendingAlarmPayload = payload;
+    }
+  }
+}
+
+@pragma('vm:entry-point')
+void notificationTapBackground(NotificationResponse notificationResponse) {
+  if (notificationResponse.actionId == 'stop_alarm') {
+    AlarmService().stopAlarm();
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,31 +73,25 @@ void main() async {
 
   final hasOnboarded = await ProfileService().hasOnboarded();
 
-  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@drawable/ic_bg_service_small');
   const InitializationSettings initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
   
   await flutterLocalNotificationsPlugin.initialize(
     settings: initializationSettings,
     onDidReceiveNotificationResponse: (NotificationResponse response) {
-      if (response.payload != null && response.payload!.startsWith('ALARM_')) {
-        try {
-          final data = jsonDecode(response.payload!.substring('ALARM_'.length)) as Map<String, dynamic>;
-          NavigationService.navigatorKey.currentState?.push(
-            MaterialPageRoute(builder: (_) => AlarmTriggerScreen(
-              stationName: data['station']?.toString() ?? '',
-              distance: (data['distance'] as num?)?.toDouble() ?? 0.0,
-              isGpsEstimate: data['gps'] == true,
-              trainNo: data['trainNo']?.toString(),
-              date: data['date']?.toString(),
-              destCode: data['destCode']?.toString(),
-            )),
-          );
-        } catch (_) {
-          // Malformed/legacy payload: don't crash the notification tap.
-        }
+      if (response.actionId == 'stop_alarm') {
+        AlarmService().stopAlarm();
+      } else {
+        handleNotificationPayload(response.payload);
       }
     },
+    onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
   );
+
+  final NotificationAppLaunchDetails? launchDetails = await flutterLocalNotificationsPlugin.getNotificationAppLaunchDetails();
+  if (launchDetails?.didNotificationLaunchApp ?? false) {
+    handleNotificationPayload(launchDetails?.notificationResponse?.payload);
+  }
 
   await AlarmService().initializeService();
 
@@ -119,6 +147,28 @@ class _RailSathiAppState extends State<RailSathiApp> {
   late bool _onboarded = widget.startOnboarded;
 
   @override
+  void initState() {
+    super.initState();
+    _requestPermissionsOnStartup();
+  }
+
+  Future<void> _requestPermissionsOnStartup() async {
+    // Request basic permissions sequentially to ensure smooth prompt flow
+    await Permission.notification.request();
+    await Permission.location.request();
+    
+    // Request background location and battery exemption if location is granted
+    if (await Permission.location.isGranted) {
+      await Permission.locationAlways.request();
+    }
+    
+    // Attempt battery optimization exemption
+    try {
+      await Permission.ignoreBatteryOptimizations.request();
+    } catch (_) {}
+  }
+
+  @override
   Widget build(BuildContext context) {
     final themeMode = context.watch<ThemeProvider>().themeMode;
     return MaterialApp(
@@ -128,9 +178,7 @@ class _RailSathiAppState extends State<RailSathiApp> {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       navigatorKey: NavigationService.navigatorKey,
-      home: _onboarded
-          ? const MainScreen()
-          : OnboardingScreen(onDone: () => setState(() => _onboarded = true)),
+      home: SplashScreen(startOnboarded: _onboarded),
     );
   }
 }

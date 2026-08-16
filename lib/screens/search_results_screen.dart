@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/search_result.dart';
+import '../utils/time_formatter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_card.dart';
 import '../providers/live_tracking_provider.dart';
@@ -249,7 +250,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(t.fromTime, style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
+                                  Text(TimeFormatter.format12Hour(t.fromTime), style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
                                   const SizedBox(height: 4),
                                   Text(t.fromStationCode, style: theme.textTheme.labelMedium?.copyWith(color: AppTheme.mutedColor(context))),
                                 ],
@@ -264,7 +265,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Text(t.toTime, style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
+                                  Text(TimeFormatter.format12Hour(t.toTime), style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
                                   const SizedBox(height: 4),
                                   Text(t.toStationCode, style: theme.textTheme.labelMedium?.copyWith(color: AppTheme.mutedColor(context))),
                                 ],

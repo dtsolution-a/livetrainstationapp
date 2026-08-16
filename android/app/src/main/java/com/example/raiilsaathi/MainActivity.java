@@ -1,6 +1,6 @@
 package com.example.raiilsaathi;
 
-import io.flutter.embedding.android.FlutterActivity;
+import cl.puntito.simple_pip_mode.PipCallbackHelperActivityWrapper;
 
-public class MainActivity extends FlutterActivity {
+public class MainActivity extends PipCallbackHelperActivityWrapper {
 }

@@ -12,11 +12,14 @@ import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
 import '../widgets/search_sheets.dart';
 
-typedef NavigateCallback = void Function(int index, {String? mode, String? query});
+import 'search_screen.dart';
+import 'live_screen.dart';
+import 'bookings_screen.dart';
+import 'profile_screen.dart';
+import '../providers/theme_provider.dart';
 
 class HomeScreen extends StatefulWidget {
-  final NavigateCallback onNavigate;
-  const HomeScreen({super.key, required this.onNavigate});
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -61,15 +64,32 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Good Night 🌙';
   }
 
+  void _navigate(int index, {String? mode, String? query}) {
+    Widget? targetScreen;
+    if (index == 1) {
+      targetScreen = SearchScreen(initialQuery: query);
+    } else if (index == 2) {
+      targetScreen = LiveScreen(initialMode: mode, initialQuery: query);
+    } else if (index == 3) {
+      targetScreen = BookingsScreen(initialPnr: query);
+    } else if (index == 4) {
+      targetScreen = const ProfileScreen();
+    }
+
+    if (targetScreen != null) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => targetScreen!));
+    }
+  }
+
   void _handleQuickJump() {
     final query = _searchController.text.trim();
     if (query.isEmpty) return;
     FocusScope.of(context).unfocus();
 
     if (RegExp(r'^\d{10}$').hasMatch(query)) {
-      widget.onNavigate(3, query: query); 
+      _navigate(3, query: query); 
     } else {
-      widget.onNavigate(2, mode: 'train', query: query); 
+      _navigate(2, mode: 'train', query: query); 
     }
     _searchController.clear();
   }
@@ -80,8 +100,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final profile = _profile;
 
-    return SafeArea(
-      child: SingleChildScrollView(
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 24.0),
           child: Column(
@@ -107,12 +128,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _greeting,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _greeting,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Consumer<ThemeProvider>(
+                                  builder: (context, themeProvider, _) {
+                                    return GestureDetector(
+                                      onTap: () {
+                                        themeProvider.setTheme(isDark ? ThemeMode.light : ThemeMode.dark);
+                                      },
+                                      child: Icon(
+                                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                                        size: 20,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    );
+                                  }
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -122,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 10),
                             // Small Pill Button
                             GestureDetector(
-                              onTap: () => widget.onNavigate(2, mode: 'train'),
+                              onTap: () => _navigate(2, mode: 'train'),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                 decoration: BoxDecoration(
@@ -153,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                         GestureDetector(
-                          onTap: () => widget.onNavigate(4),
+                          onTap: () => _navigate(4),
                           child: Image.asset(
                             'assets/images/asw.png',
                             height: 135,
@@ -181,12 +222,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     StationSwapCard(
                       onSearch: (from, to) {
                         if (from.isNotEmpty && to.isNotEmpty) {
-                          widget.onNavigate(1, mode: 'search', query: '$from|$to');
+                          _navigate(1, mode: 'search', query: '$from|$to');
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter both stations')));
                         }
                       },
                     ),
+                    const SizedBox(height: 16),
+                    _buildTrackAndCheckCard(context),
                   ],
                 ),
               ),
@@ -198,7 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
                     child: ActiveAlarmCard(
                       alarm: alarm,
-                      onTap: () => widget.onNavigate(2, mode: 'train', query: alarm.trainNo),
+                      onTap: () => _navigate(2, mode: 'train', query: alarm.trainNo),
                     ),
                   );
                 },
@@ -335,14 +378,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisSpacing: 12,
                   childAspectRatio: 0.85,
                   children: [
-                    _buildQuickCard(context, 'Search', Icons.search_rounded, () => widget.onNavigate(1, mode: 'search')),
-                    _buildQuickCard(context, 'Live Train', Icons.online_prediction_rounded, () => widget.onNavigate(2, mode: 'train')),
-                    _buildQuickCard(context, 'PNR Status', Icons.credit_card_rounded, () => widget.onNavigate(3)),
+                    _buildQuickCard(context, 'Search', Icons.search_rounded, () => _navigate(1, mode: 'search')),
+                    _buildQuickCard(context, 'Live Train', Icons.online_prediction_rounded, () => _navigate(2, mode: 'train')),
+                    _buildQuickCard(context, 'PNR Status', Icons.credit_card_rounded, () => _navigate(3)),
                     _buildQuickCard(context, 'Seat Avail', Icons.event_seat_rounded, () => showAvailabilitySheet(context)),
                     _buildQuickCard(context, 'Fare Info', Icons.payments_rounded, () => showFareSheet(context)),
-                    _buildQuickCard(context, 'History', Icons.history_rounded, () => widget.onNavigate(2, mode: 'history')),
+                    _buildQuickCard(context, 'History', Icons.history_rounded, () => _navigate(2, mode: 'history')),
                     _buildQuickCard(context, 'About', Icons.info_outline_rounded, () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('RaiilSaathi v1.0')))),
-                    _buildQuickCard(context, 'Profile', Icons.person_rounded, () => widget.onNavigate(4)),
+                    _buildQuickCard(context, 'Profile', Icons.person_rounded, () => _navigate(4)),
                   ],
                 ),
               ),
@@ -356,7 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text('Popular Routes', style: theme.textTheme.titleLarge),
                     GestureDetector(
-                      onTap: () => widget.onNavigate(1, mode: 'search'),
+                      onTap: () => _navigate(1, mode: 'search'),
                       child: Text(
                         'See all',
                         style: theme.textTheme.labelLarge?.copyWith(
@@ -372,8 +415,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Column(
                   children: [
-                    _buildRouteCard(context, 'Delhi', 'NDLS', 'Mumbai', 'MMCT', () => widget.onNavigate(1, mode: 'search', query: 'NDLS|MMCT')),
-                    _buildRouteCard(context, 'Ahmedabad', 'ADI', 'Jaipur', 'JP', () => widget.onNavigate(1, mode: 'search', query: 'ADI|JP')),
+                    _buildRouteCard(context, 'Delhi', 'NDLS', 'Mumbai', 'MMCT', () => _navigate(1, mode: 'search', query: 'NDLS|MMCT')),
+                    _buildRouteCard(context, 'Ahmedabad', 'ADI', 'Jaipur', 'JP', () => _navigate(1, mode: 'search', query: 'ADI|JP')),
                   ],
                 ),
               ),
@@ -381,7 +424,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildQuickCard(BuildContext context, String label, IconData icon, VoidCallback onTap) {
@@ -437,6 +480,63 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(toCode, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontSize: 12)),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTrackAndCheckCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return PremiumCard(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Track Train or PNR Status',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Enter 5-digit Train No. or 10-digit PNR',
+                    hintStyle: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
+                    prefixIcon: Icon(Icons.search_rounded, color: theme.colorScheme.primary),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0), // Use 0 vertical since decoration handles it
+                  ),
+                  keyboardType: TextInputType.number,
+                  onSubmitted: (_) => _handleQuickJump(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: _handleQuickJump,
+                child: Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                ),
+              ),
+            ],
           ),
         ],
       ),

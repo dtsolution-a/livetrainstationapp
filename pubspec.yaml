@@ -48,8 +48,15 @@ dependencies:
   geolocator: ^14.0.3
   flutter_local_notifications: ^22.2.0
   audioplayers: ^6.8.1
-  permission_handler: ^12.0.3
+  permission_handler: 11.3.1
   vibration: ^3.2.0
+  simple_pip_mode: ^1.1.0
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+
+dependency_overrides:
+  objective_c:
+    path: ./dummy_objective_c
 
 dev_dependencies:
   flutter_test:
@@ -61,6 +68,15 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/images/logo.png"
+  adaptive_icon_background: "#34908B"
+  adaptive_icon_foreground: "assets/images/logo_padded.png"
+  min_sdk_android: 21
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

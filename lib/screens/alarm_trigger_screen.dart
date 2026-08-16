@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:vibration/vibration.dart';
 import '../services/alarm_service.dart';
 import '../services/route_cache_service.dart';
+import 'package:provider/provider.dart';
+import '../providers/alarm_provider.dart';
 
 class AlarmTriggerScreen extends StatefulWidget {
   final String stationName;
@@ -32,7 +32,6 @@ class AlarmTriggerScreen extends StatefulWidget {
 }
 
 class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTickerProviderStateMixin {
-  final AudioPlayer _audioPlayer = AudioPlayer();
   late AnimationController _animationController;
   bool _busy = false;
 
@@ -41,7 +40,6 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
   @override
   void initState() {
     super.initState();
-    _playAlarm();
 
     _animationController = AnimationController(
       vsync: this,
@@ -49,33 +47,18 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
     )..repeat(reverse: true);
   }
 
-  void _playAlarm() async {
-    await _audioPlayer.setReleaseMode(ReleaseMode.loop);
-    try {
-      await _audioPlayer.play(AssetSource('audio/alarm.wav'));
-    } catch (_) {
-      // Audio device unavailable (silent/DND edge cases) — vibration below
-      // still carries the alert.
-    }
-    final hasVibrator = await Vibration.hasVibrator();
-    if (hasVibrator == true) {
-      Vibration.vibrate(pattern: [500, 1000, 500, 1000], repeat: 1);
-    }
-  }
-
   Future<void> _stopEffects() async {
-    await _audioPlayer.stop();
-    Vibration.cancel();
+    // The background service handles stopping the audio when 'stopService' is invoked.
   }
 
   Future<void> _dismiss() async {
     if (_busy) return;
     setState(() => _busy = true);
     await _stopEffects();
-    // Single writer: AlarmService owns every alarm-related prefs key, so
-    // dismiss always leaves a fully clean state, never a partial one.
-    await AlarmService().stopAlarm();
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      await context.read<AlarmProvider>().cancel();
+      Navigator.pop(context);
+    }
   }
 
   Future<void> _snooze() async {
@@ -100,8 +83,6 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
 
   @override
   void dispose() {
-    _audioPlayer.dispose();
-    Vibration.cancel();
     _animationController.dispose();
     super.dispose();
   }
@@ -109,68 +90,85 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.red.shade900,
+      backgroundColor: Colors.black54, // Semi-transparent overlay
       body: SafeArea(
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ScaleTransition(
-                scale: Tween<double>(begin: 0.9, end: 1.1).animate(_animationController),
-                child: const Icon(Icons.warning_rounded, color: Colors.white, size: 100),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'DESTINATION AHEAD!',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 2),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                widget.stationName,
-                style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Only ${widget.distance.toStringAsFixed(1)} km remaining',
-                style: TextStyle(fontSize: 20, color: Colors.white.withValues(alpha: 0.9)),
-                textAlign: TextAlign.center,
-              ),
-              if (widget.isGpsEstimate) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'Based on GPS estimate (offline)',
-                    style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 32),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 16,
+                  spreadRadius: 4,
+                )
               ],
-              const SizedBox(height: 48),
-              ElevatedButton.icon(
-                onPressed: _busy ? null : _dismiss,
-                icon: const Icon(Icons.stop, color: Colors.red),
-                label: const Text('DISMISS ALARM', style: TextStyle(color: Colors.red, fontSize: 18, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ScaleTransition(
+                  scale: Tween<double>(begin: 0.9, end: 1.1).animate(_animationController),
+                  child: Icon(Icons.notifications_active_rounded, color: Theme.of(context).colorScheme.primary, size: 80),
                 ),
-              ),
-              if (_canSnooze) ...[
-                const SizedBox(height: 16),
-                TextButton.icon(
-                  onPressed: _busy ? null : _snooze,
-                  icon: const Icon(Icons.snooze_rounded, color: Colors.white),
-                  label: const Text('Snooze 2 km', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 24),
+                const Text(
+                  'DESTINATION AHEAD',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                  textAlign: TextAlign.center,
                 ),
+                const SizedBox(height: 12),
+                Text(
+                  widget.stationName,
+                  style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Only ${widget.distance.toStringAsFixed(1)} km remaining',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  textAlign: TextAlign.center,
+                ),
+                if (widget.isGpsEstimate) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'Based on GPS estimate (offline)',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _busy ? null : _dismiss,
+                    icon: const Icon(Icons.stop_circle_rounded),
+                    label: const Text('DISMISS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                  ),
+                ),
+                if (_canSnooze) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _busy ? null : _snooze,
+                    icon: const Icon(Icons.snooze_rounded),
+                    label: const Text('Snooze 2 km', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

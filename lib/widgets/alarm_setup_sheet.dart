@@ -248,7 +248,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
               isExpanded: true,
               value: _selectedStation,
               hint: const Text('Select Station'),
-              items: widget.liveStatus.route.where((s) => s.isHalt).map((station) {
+              items: widget.liveStatus.route.where((s) => s.isHalt && s.sequence >= widget.liveStatus.currentLocation.sequence).map((station) {
                 return DropdownMenuItem<RouteStation>(
                   value: station,
                   child: Text('${station.stationName} (${station.stationCode})'),

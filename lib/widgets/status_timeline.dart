@@ -306,28 +306,22 @@ class StatusTimelineState extends State<StatusTimeline> {
                   if (isCurrent && widget.tooltipText != null)
                     Positioned(
                       left: -8, // Push left just enough to be near the icon, but not overlap it
-                      child: IgnorePointer(
-                        ignoring: !_showTooltip,
-                        child: AnimatedOpacity(
-                          opacity: _showTooltip ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 500),
-                          curve: Curves.easeInOut,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: AppTheme.deepTeal,
-                              borderRadius: BorderRadius.circular(8),
-                              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(widget.tooltipText!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-                                const SizedBox(height: 2),
-                                Text('Updated just now', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11)),
-                              ],
-                            ),
-                          ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: (widget.tooltipText?.startsWith('Arrived') == true) 
+                            ? AppTheme.statusConfirmed 
+                            : AppTheme.deepTeal,
+                          borderRadius: BorderRadius.circular(4),
+                          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(widget.tooltipText!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                            const SizedBox(height: 2),
+                            Text('Updated few seconds ago', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11)),
+                          ],
                         ),
                       ),
                     ),

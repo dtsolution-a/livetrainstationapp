@@ -23,7 +23,7 @@ class AdPlaceholder extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      height: height,
+      height: height < 80 ? 80 : height,
       margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
       decoration: BoxDecoration(
         color: bgColor,

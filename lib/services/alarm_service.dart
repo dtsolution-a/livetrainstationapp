@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:vibration/vibration.dart';
 import '../services/api_service.dart';
 import '../services/gps_tracking_service.dart';
 import '../models/live_status.dart';
@@ -16,7 +18,8 @@ import 'dart:io' show Platform;
 /// "in a tunnel with no signal" case the destination alarm exists for),
 /// falls back to matching a GPS fix against the route snapshot cached when
 /// the alarm was set. Returns null if neither source works.
-Future<LiveStatus?> _resolveLiveStatus(String trainNo, String trainDate, SharedPreferences prefs) async {
+Future<LiveStatus?> _resolveLiveStatus(
+    String trainNo, String trainDate, SharedPreferences prefs) async {
   try {
     final api = ApiService();
     return await api.trackTrain(trainNo, trainDate);
@@ -24,7 +27,8 @@ Future<LiveStatus?> _resolveLiveStatus(String trainNo, String trainDate, SharedP
     final cachedRouteRaw = prefs.getString('alarm_route_cache');
     if (cachedRouteRaw == null) return null;
     try {
-      final cachedRoute = LiveStatus.fromJson(json.decode(cachedRouteRaw) as Map<String, dynamic>);
+      final cachedRoute = LiveStatus.fromJson(
+          json.decode(cachedRouteRaw) as Map<String, dynamic>);
       final gps = GpsTrackingService();
       final position = await gps.getCurrentPosition();
       if (position == null) return null;
@@ -36,133 +40,239 @@ Future<LiveStatus?> _resolveLiveStatus(String trainNo, String trainDate, SharedP
   }
 }
 
+/// Returns the smart polling interval based on remaining distance.
+/// The closer the train is to the destination, the more frequently we poll
+/// so we don't miss the alarm trigger window.
+Duration _smartPollingInterval(double remainingKm) {
+  if (remainingKm > 50) return const Duration(minutes: 3);
+  if (remainingKm > 20) return const Duration(seconds: 90);
+  if (remainingKm > 10) return const Duration(seconds: 60);
+  if (remainingKm > 5)  return const Duration(seconds: 30);
+  return const Duration(seconds: 15); // <= 5km (or 10km basically) — maximum accuracy
+}
+
+/// Background service isolate entry point.
+/// IMPORTANT: This runs in a completely separate Dart isolate.
+/// Do NOT use singletons or in-memory state from the main isolate here.
+/// All state must go through SharedPreferences or service events.
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
   DartPluginRegistrant.ensureInitialized();
 
-  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-  
-  if (service is AndroidServiceInstance) {
-    service.on('setAsForeground').listen((event) {
-      service.setAsForegroundService();
-    });
+  final FlutterLocalNotificationsPlugin notificationsPlugin =
+      FlutterLocalNotificationsPlugin();
 
-    service.on('setAsBackground').listen((event) {
-      service.setAsBackgroundService();
-    });
+  // Initialize notifications inside the background isolate
+  const AndroidInitializationSettings androidSettings =
+      AndroidInitializationSettings('@drawable/ic_bg_service_small');
+  await notificationsPlugin.initialize(
+    settings: const InitializationSettings(android: androidSettings),
+  );
+
+  if (service is AndroidServiceInstance) {
+    service.on('setAsForeground').listen((_) => service.setAsForegroundService());
+    service.on('setAsBackground').listen((_) => service.setAsBackgroundService());
   }
 
-  service.on('stopService').listen((event) {
+  final AudioPlayer bgAudioPlayer = AudioPlayer();
+  bool isRinging = false;
+
+  service.on('stopService').listen((_) async {
+    await bgAudioPlayer.stop();
+    Vibration.cancel();
     service.stopSelf();
   });
 
-  // Track state
-  Timer.periodic(const Duration(seconds: 45), (timer) async {
-    if (service is AndroidServiceInstance) {
-      if (await service.isForegroundService()) {
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          final trainNo = prefs.getString('alarm_train_no');
-          final trainDate = prefs.getString('alarm_train_date');
-          final destCode = prefs.getString('alarm_dest_code');
-          final triggerDistance = prefs.getDouble('alarm_trigger_distance');
+  // ── Smart polling loop ──────────────────────────────────────────────────
+  // Instead of a fixed-period Timer.periodic, we use a self-rescheduling
+  // approach so the interval can shrink as the train approaches the
+  // destination for maximum alarm accuracy.
 
-          if (trainNo == null || destCode == null || triggerDistance == null) {
-            return; // No alarm configured
-          }
+  late Future<void> Function() runPollingCycle;
 
-          // Safety net against a phantom "active forever" alarm (e.g. the
-          // train never reports 'arrived' due to a data gap). No Indian
-          // rail journey runs anywhere near 30h; past that, something's
-          // wrong and holding the alarm open serves no one.
-          final startedAt = prefs.getInt('alarm_started_at');
-          if (startedAt != null &&
-              DateTime.now().millisecondsSinceEpoch - startedAt > const Duration(hours: 30).inMilliseconds) {
-            await AlarmService().stopAlarm();
-            service.stopSelf();
-            return;
-          }
+  Timer? pollingTimer;
 
-          // Fetch Live Status: live API first, GPS-matched fallback if
-          // that fails (offline / no signal).
-          final liveStatus = await _resolveLiveStatus(trainNo, trainDate ?? '', prefs);
-          if (liveStatus == null) {
-            throw ApiException('No live data and no GPS fallback available.');
-          }
-          final isGpsEstimate = liveStatus.statusNote == 'GPS estimate (offline)';
+  Future<void> scheduleNext(Duration interval) async {
+    pollingTimer?.cancel();
+    pollingTimer = Timer(interval, () {
+      runPollingCycle();
+    });
+  }
 
-          // Calculate remaining distance. Uses segmentProgress (not just
-          // the flat station-to-station km marker) so a train mid-way
-          // between two stops reports an accurate remaining distance
-          // instead of rounding up to the whole previous segment.
-          RouteStation? destStation;
-          for (var s in liveStatus.route) {
-            if (s.stationCode == destCode) destStation = s;
-          }
-          final hasCurrentStation =
-              liveStatus.route.any((s) => s.stationCode == liveStatus.currentLocation.stationCode);
+  runPollingCycle = () async {
+    if (service is! AndroidServiceInstance) return;
+    if (!await service.isForegroundService()) return;
 
-          if (destStation != null && hasCurrentStation) {
-            final double remainingDistance = GpsTrackingService().distanceRemainingKm(liveStatus, destCode);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final trainNo = prefs.getString('alarm_train_no');
+      final trainDate = prefs.getString('alarm_train_date');
+      final destCode = prefs.getString('alarm_dest_code');
+      final triggerDistance = prefs.getDouble('alarm_trigger_distance');
 
-            flutterLocalNotificationsPlugin.show(
-              id: 888,
-              title: isGpsEstimate ? 'Smart Destination Alarm (GPS · offline)' : 'Smart Destination Alarm',
-              body: 'Tracking train $trainNo. ${remainingDistance.toStringAsFixed(1)} km to $destCode'
-                  '${isGpsEstimate ? ' (GPS estimate)' : ''}',
-              notificationDetails: const NotificationDetails(
-                android: AndroidNotificationDetails(
-                  'destination_alarm_channel',
-                  'Destination Alarm',
-                  icon: 'ic_bg_service_small',
-                  ongoing: true,
-                  playSound: false,
-                ),
-              ),
-            );
+      if (trainNo == null || destCode == null || triggerDistance == null) {
+        // Alarm was cancelled externally — stop the service cleanly.
+        service.stopSelf();
+        return;
+      }
 
-            if (remainingDistance <= triggerDistance && remainingDistance > 0) {
-              // TRIGGER FULL SCREEN ALARM
-              triggerFullScreenAlarm(
-                flutterLocalNotificationsPlugin,
-                destStation.stationName,
-                remainingDistance,
-                isGpsEstimate,
-                trainNo: trainNo,
-                date: trainDate ?? '',
-                destCode: destCode,
-              );
+      // Safety: stop after 30 hours (no Indian journey runs this long).
+      final startedAt = prefs.getInt('alarm_started_at');
+      if (startedAt != null &&
+          DateTime.now().millisecondsSinceEpoch - startedAt >
+              const Duration(hours: 30).inMilliseconds) {
+        await _clearAlarmPrefs(prefs);
+        service.stopSelf();
+        return;
+      }
 
-              // Clear alarm (single writer: AlarmService owns every prefs
-              // key involved, so nothing is left stale) so it doesn't
-              // trigger repeatedly.
-              await AlarmService().stopAlarm();
-              service.stopSelf();
-            } else if (remainingDistance <= 0 || (liveStatus.currentLocation.status == 'arrived' && liveStatus.currentLocation.stationCode == destCode)) {
-               // Reached
-               await AlarmService().stopAlarm();
-               service.stopSelf();
-            }
-          }
-        } catch (e) {
-           flutterLocalNotificationsPlugin.show(
-              id: 888,
-              title: 'Smart Destination Alarm',
-              body: 'Tracking paused (no network and no GPS fix yet). Will retry...',
-              notificationDetails: const NotificationDetails(
-                android: AndroidNotificationDetails(
-                  'destination_alarm_channel',
-                  'Destination Alarm',
-                  icon: 'ic_bg_service_small',
-                  ongoing: true,
-                  playSound: false,
-                ),
-              ),
-            );
+      // Fetch live status (API first, GPS fallback if offline).
+      final liveStatus =
+          await _resolveLiveStatus(trainNo, trainDate ?? '', prefs);
+
+      if (liveStatus == null) {
+        // No data — show "retrying" notification and keep the same interval.
+        await notificationsPlugin.show(
+          id: 888,
+          title: 'Smart Destination Alarm',
+          body: 'Tracking paused (no network and no GPS fix). Retrying...',
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'destination_alarm_channel',
+              'Destination Alarm',
+              icon: 'ic_bg_service_small',
+              color: Color(0xFF34908B),
+              ongoing: true,
+              playSound: false,
+            ),
+          ),
+        );
+        // Retry after 40 seconds regardless of distance (we don't know it).
+        await scheduleNext(const Duration(seconds: 40));
+        return;
+      }
+
+      final isGpsEstimate = liveStatus.statusNote == 'GPS estimate (offline)';
+
+      // Find destination station in route.
+      RouteStation? destStation;
+      for (final s in liveStatus.route) {
+        if (s.stationCode == destCode) {
+          destStation = s;
+          break;
         }
       }
+
+      final hasCurrentStation = liveStatus.route
+          .any((s) => s.stationCode == liveStatus.currentLocation.stationCode);
+
+      if (destStation != null && hasCurrentStation) {
+        final double remainingKm =
+            GpsTrackingService().distanceRemainingKm(liveStatus, destCode);
+
+        // Update persistent foreground notification.
+        await notificationsPlugin.show(
+          id: 888,
+          title: isGpsEstimate
+              ? 'Smart Destination Alarm (GPS · offline)'
+              : 'Smart Destination Alarm',
+          body: 'Train $trainNo → $destCode: '
+              '${remainingKm.toStringAsFixed(1)} km remaining'
+              '${isGpsEstimate ? ' (GPS estimate)' : ''}',
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'destination_alarm_channel',
+              'Destination Alarm',
+              icon: 'ic_bg_service_small',
+              color: Color(0xFF34908B),
+              ongoing: true,
+              playSound: false,
+            ),
+          ),
+        );
+
+        // ── TRIGGER check ─────────────────────────────────────────────────
+        if (remainingKm <= triggerDistance && remainingKm > 0) {
+          if (!isRinging) {
+            isRinging = true;
+            await bgAudioPlayer.setReleaseMode(ReleaseMode.loop);
+            try {
+              await bgAudioPlayer.play(AssetSource('audio/alarm.wav'));
+            } catch (_) {}
+            
+            final hasVib = await Vibration.hasVibrator();
+            if (hasVib == true) {
+              Vibration.vibrate(pattern: [500, 1000, 500, 1000], repeat: 1);
+            }
+
+            await triggerFullScreenAlarm(
+              notificationsPlugin,
+              destStation.stationName,
+              remainingKm,
+              isGpsEstimate,
+              trainNo: trainNo,
+              date: trainDate ?? '',
+              destCode: destCode,
+            );
+            // Clear alarm state directly in prefs (safe from background isolate).
+            await _clearAlarmPrefs(prefs);
+          }
+          // Do NOT stopSelf() here. Keep the isolate alive so the audio keeps playing
+          // until the user dismisses the alarm (which sends 'stopService' event).
+          return;
+        }
+
+        // Train already passed the destination.
+        if (remainingKm <= 0 ||
+            (liveStatus.currentLocation.status == 'arrived' &&
+                liveStatus.currentLocation.stationCode == destCode)) {
+          await _clearAlarmPrefs(prefs);
+          service.stopSelf();
+          return;
+        }
+
+        // Schedule next poll based on remaining distance.
+        await scheduleNext(_smartPollingInterval(remainingKm));
+      } else {
+        // Route / current station not resolved — retry in 40s.
+        await scheduleNext(const Duration(seconds: 40));
+      }
+    } catch (e) {
+      await notificationsPlugin.show(
+        id: 888,
+        title: 'Smart Destination Alarm',
+        body: 'Tracking paused (error). Will retry...',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'destination_alarm_channel',
+            'Destination Alarm',
+            icon: 'ic_bg_service_small',
+            color: Color(0xFF34908B),
+            ongoing: true,
+            playSound: false,
+          ),
+        ),
+      );
+      // On any unexpected error, retry in 40 seconds.
+      await scheduleNext(const Duration(seconds: 40));
     }
-  });
+  };
+
+  // Kick off the first cycle immediately.
+  await runPollingCycle();
+}
+
+/// Clears every SharedPreferences key owned by the alarm system.
+/// Call this from the background isolate directly (don't use AlarmService
+/// singleton which lives in the main isolate).
+Future<void> _clearAlarmPrefs(SharedPreferences prefs) async {
+  await prefs.remove('alarm_train_no');
+  await prefs.remove('alarm_train_date');
+  await prefs.remove('alarm_dest_code');
+  await prefs.remove('alarm_dest_name');
+  await prefs.remove('alarm_trigger_distance');
+  await prefs.remove('alarm_route_cache');
+  await prefs.remove('alarm_started_at');
 }
 
 Future<void> triggerFullScreenAlarm(
@@ -174,8 +284,7 @@ Future<void> triggerFullScreenAlarm(
   required String date,
   required String destCode,
 }) async {
-  const AndroidNotificationDetails androidPlatformChannelSpecifics =
-      AndroidNotificationDetails(
+  const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
     'full_screen_alarm_channel',
     'Full Screen Alarms',
     channelDescription: 'Used for critical destination alarms',
@@ -184,20 +293,22 @@ Future<void> triggerFullScreenAlarm(
     fullScreenIntent: true,
     playSound: true,
     enableVibration: true,
+    actions: <AndroidNotificationAction>[
+      AndroidNotificationAction(
+        'stop_alarm',
+        'Stop Alarm',
+        cancelNotification: true,
+        showsUserInterface: false,
+      ),
+    ],
   );
-  
-  const NotificationDetails platformChannelSpecifics =
-      NotificationDetails(android: androidPlatformChannelSpecifics);
 
   await plugin.show(
     id: 999,
-    title: 'Destination Approaching!',
+    title: 'Destination Approaching! 🚨',
     body: 'Your stop $stationName is only ${distance.toStringAsFixed(1)} km away!'
         '${isGpsEstimate ? ' (GPS estimate)' : ''}',
-    notificationDetails: platformChannelSpecifics,
-    // JSON-encoded rather than delimiter-joined: station names can contain
-    // arbitrary characters, so naive '_'-splitting (the previous approach)
-    // was one bad station name away from silently mis-parsing.
+    notificationDetails: const NotificationDetails(android: androidDetails),
     payload: 'ALARM_${json.encode({
       'station': stationName,
       'distance': distance,
@@ -214,24 +325,32 @@ class AlarmService {
     final service = FlutterBackgroundService();
 
     const AndroidNotificationChannel channel = AndroidNotificationChannel(
-      'destination_alarm_channel', 
-      'Destination Alarm', 
-      description: 'Used for tracking your train destination', 
+      'destination_alarm_channel',
+      'Destination Alarm',
+      description: 'Used for tracking your train destination',
       importance: Importance.low,
     );
 
-    final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+    final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+        FlutterLocalNotificationsPlugin();
 
     if (Platform.isAndroid) {
-        await flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(channel);
-        
-        const AndroidNotificationChannel fullScreenChannel = AndroidNotificationChannel(
-          'full_screen_alarm_channel', 
-          'Full Screen Alarms', 
-          description: 'Used for critical destination alarms', 
-          importance: Importance.max,
-        );
-        await flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(fullScreenChannel);
+      await flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(channel);
+
+      const AndroidNotificationChannel fullScreenChannel =
+          AndroidNotificationChannel(
+        'full_screen_alarm_channel',
+        'Full Screen Alarms',
+        description: 'Used for critical destination alarms',
+        importance: Importance.max,
+      );
+      await flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(fullScreenChannel);
     }
 
     await service.configure(
@@ -241,7 +360,7 @@ class AlarmService {
         isForegroundMode: true,
         notificationChannelId: 'destination_alarm_channel',
         initialNotificationTitle: 'Smart Destination Alarm',
-        initialNotificationContent: 'Initializing...',
+        initialNotificationContent: 'Starting...',
         foregroundServiceNotificationId: 888,
       ),
       iosConfiguration: IosConfiguration(
@@ -264,37 +383,31 @@ class AlarmService {
     await prefs.setString('alarm_train_date', date);
     await prefs.setString('alarm_dest_code', destCode);
     await prefs.setDouble('alarm_trigger_distance', triggerDistance);
-    await prefs.setInt('alarm_started_at', DateTime.now().millisecondsSinceEpoch);
+    await prefs.setInt(
+        'alarm_started_at', DateTime.now().millisecondsSinceEpoch);
     if (destStationName != null) {
       await prefs.setString('alarm_dest_name', destStationName);
     }
-    // Cache the route (station list + distances) so the background isolate
-    // can still estimate position via GPS if the live API is unreachable.
+    // Cache the route so the background isolate can estimate position via
+    // GPS if the live API is unreachable (offline / no signal).
     if (routeSnapshot != null) {
-      await prefs.setString('alarm_route_cache', json.encode(routeSnapshot.toJson()));
+      await prefs.setString(
+          'alarm_route_cache', json.encode(routeSnapshot.toJson()));
     }
 
     final service = FlutterBackgroundService();
-    var isRunning = await service.isRunning();
+    final isRunning = await service.isRunning();
     if (!isRunning) {
       await service.startService();
     }
   }
 
-  /// Clears every prefs key an alarm can write. This is the *only* place
-  /// that should ever remove alarm state — call this rather than
-  /// `prefs.remove('alarm_train_no')` inline anywhere else, or keys drift
-  /// out of sync (this was a real bug: the trigger screen used to clear
-  /// just one key and leave the rest behind for the next alarm to trip on).
+  /// Clears every prefs key an alarm can write and stops the background
+  /// service. This is the *only* place that should clear alarm state from
+  /// the main isolate — don't call prefs.remove() inline elsewhere.
   Future<void> stopAlarm() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('alarm_train_no');
-    await prefs.remove('alarm_train_date');
-    await prefs.remove('alarm_dest_code');
-    await prefs.remove('alarm_dest_name');
-    await prefs.remove('alarm_trigger_distance');
-    await prefs.remove('alarm_route_cache');
-    await prefs.remove('alarm_started_at');
+    await _clearAlarmPrefs(prefs);
 
     final service = FlutterBackgroundService();
     service.invoke('stopService');

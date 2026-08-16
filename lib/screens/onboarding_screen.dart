@@ -19,8 +19,6 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
   final _profileService = ProfileService();
 
   String? _photoPath;
@@ -29,8 +27,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
     super.dispose();
   }
 
@@ -39,16 +35,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (path != null) setState(() => _photoPath = path);
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit({bool isSkip = false}) async {
+    if (!isSkip && !_formKey.currentState!.validate()) return;
+    
     setState(() => _saving = true);
 
+    // If skip is pressed, use a default name
+    final name = isSkip ? 'Yatri' : _nameController.text.trim();
+
     final profile = UserProfile(
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
-      phone: _phoneController.text.trim(),
+      name: name.isEmpty ? 'Yatri' : name,
+      email: '',
+      phone: '',
       photoPath: _photoPath,
     );
+    
     await _profileService.saveProfile(profile);
 
     if (!mounted) return;
@@ -62,9 +63,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final muted = AppTheme.mutedColor(context);
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => _submit(isSkip: true),
+            child: Text(
+              'Skip',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Form(
             key: _formKey,
             child: Column(
@@ -85,9 +103,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: const Icon(Icons.directions_railway, size: 28, color: Colors.white),
                 ),
                 const SizedBox(height: 24),
-                Text('Your smart travel companion', style: theme.textTheme.bodyLarge?.copyWith(color: AppTheme.mutedColor(context))),
                 Text(
-                  'Your smart companion for PNR status, live train tracking and more. Tell us a bit about you to get started — no login required.',
+                  'Welcome to Rail Sathi', 
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  )
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Your smart companion for PNR status, live train tracking and more. Tell us your name to personalize your experience.',
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
                 const SizedBox(height: 32),
@@ -129,36 +153,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   prefixIcon: Icons.person_rounded,
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
                 ),
-                const SizedBox(height: 16),
-                PremiumTextField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  labelText: 'Email',
-                  prefixIcon: Icons.email_rounded,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Email is required';
-                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) return 'Enter a valid email';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                PremiumTextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  maxLength: 10,
-                  labelText: 'Phone Number',
-                  prefixIcon: Icons.phone_rounded,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Phone number is required';
-                    if (!RegExp(r'^\d{10}$').hasMatch(v.trim())) return 'Enter a valid 10-digit number';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
+                
                 SizedBox(
                   width: double.infinity,
                   child: PremiumButton(
-                    onPressed: _saving ? null : _submit,
+                    onPressed: _saving ? null : () => _submit(isSkip: false),
                     isLoading: _saving,
                     text: 'Get Started',
                     icon: Icons.arrow_forward_rounded,
