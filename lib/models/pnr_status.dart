@@ -33,16 +33,23 @@ class PnrJourney {
     required this.arrivalDate,
   });
 
-  factory PnrJourney.fromJson(Map<String, dynamic>? json) {
+  factory PnrJourney.fromJson(Map<String, dynamic>? json, Map<String, dynamic>? rootJson) {
+    final data = json ?? rootJson ?? {};
+    final train = rootJson?['train'] as Map<String, dynamic>? ?? {};
+    
+    final sourceObj = data['source'] ?? rootJson?['sourceStation'] ?? train['source'];
+    final destObj = data['destination'] ?? rootJson?['destinationStation'] ?? train['destination'];
+    final boardingObj = data['boardingPoint'] ?? data['boardingStation'] ?? rootJson?['boardingPoint'] ?? train['boardingPoint'] ?? sourceObj;
+    
     return PnrJourney(
-      dateOfJourney: json?['dateOfJourney']?.toString() ?? '',
-      travelClass: json?['class']?.toString() ?? '',
-      quota: json?['quota']?.toString() ?? '',
-      source: StationRef.fromJson(json?['source']),
-      destination: StationRef.fromJson(json?['destination']),
-      boardingPoint: StationRef.fromJson(json?['boardingPoint']),
-      distance: (json?['distance'] as num?)?.toInt() ?? 0,
-      arrivalDate: json?['arrivalDate']?.toString() ?? '',
+      dateOfJourney: data['dateOfJourney']?.toString() ?? rootJson?['dateOfJourney']?.toString() ?? train['journeyDate']?.toString() ?? '',
+      travelClass: data['class']?.toString() ?? rootJson?['journeyClass']?.toString() ?? train['journeyClass']?.toString() ?? '',
+      quota: data['quota']?.toString() ?? rootJson?['quota']?.toString() ?? train['quota']?.toString() ?? '',
+      source: StationRef.fromJson(sourceObj as Map<String, dynamic>?),
+      destination: StationRef.fromJson(destObj as Map<String, dynamic>?),
+      boardingPoint: StationRef.fromJson(boardingObj as Map<String, dynamic>?),
+      distance: (data['distance'] as num?)?.toInt() ?? (rootJson?['distance'] as num?)?.toInt() ?? (train['distance'] as num?)?.toInt() ?? 0,
+      arrivalDate: data['arrivalDate']?.toString() ?? rootJson?['arrivalDate']?.toString() ?? train['arrivalDate']?.toString() ?? '',
     );
   }
 }
@@ -54,11 +61,13 @@ class PnrBooking {
 
   PnrBooking({required this.fare, required this.ticketFare, required this.bookingDate});
 
-  factory PnrBooking.fromJson(Map<String, dynamic>? json) {
+  factory PnrBooking.fromJson(Map<String, dynamic>? json, Map<String, dynamic>? rootJson) {
+    final data = json ?? rootJson ?? {};
+    final train = rootJson?['train'] as Map<String, dynamic>? ?? {};
     return PnrBooking(
-      fare: (json?['fare'] as num?) ?? 0,
-      ticketFare: (json?['ticketFare'] as num?) ?? 0,
-      bookingDate: json?['bookingDate']?.toString() ?? '',
+      fare: (data['fare'] as num?) ?? (data['bookingFare'] as num?) ?? (rootJson?['bookingFare'] as num?) ?? (train['bookingFare'] as num?) ?? 0,
+      ticketFare: (data['ticketFare'] as num?) ?? (data['ticketAmount'] as num?) ?? (rootJson?['ticketFare'] as num?) ?? (train['ticketAmount'] as num?) ?? 0,
+      bookingDate: data['bookingDate']?.toString() ?? rootJson?['bookingDate']?.toString() ?? train['bookingDate']?.toString() ?? '',
     );
   }
 }
@@ -81,10 +90,10 @@ class PnrPassengerLeg {
   factory PnrPassengerLeg.fromJson(Map<String, dynamic>? json) {
     return PnrPassengerLeg(
       status: json?['status']?.toString() ?? '',
-      coach: json?['coach']?.toString(),
+      coach: json?['coachId']?.toString() ?? json?['coach']?.toString(),
       berthNo: (json?['berthNo'] as num?)?.toInt(),
       berthCode: json?['berthCode']?.toString(),
-      details: json?['details']?.toString() ?? '',
+      details: json?['formatted']?.toString() ?? json?['details']?.toString() ?? '',
     );
   }
 }
@@ -99,10 +108,32 @@ class PnrPassenger {
   PnrPassenger({required this.serialNumber, required this.booking, required this.current});
 
   factory PnrPassenger.fromJson(Map<String, dynamic> json) {
+    // If it's nested (RailKit)
+    if (json['booking'] != null || json['current'] != null) {
+      return PnrPassenger(
+        serialNumber: json['serialNumber']?.toString() ?? json['passengerSerialNumber']?.toString() ?? '',
+        booking: PnrPassengerLeg.fromJson(json['booking'] as Map<String, dynamic>?),
+        current: PnrPassengerLeg.fromJson(json['current'] as Map<String, dynamic>?),
+      );
+    }
+    
+    // If it's flat (RailRadar)
     return PnrPassenger(
-      serialNumber: json['serialNumber']?.toString() ?? '',
-      booking: PnrPassengerLeg.fromJson(json['booking']),
-      current: PnrPassengerLeg.fromJson(json['current']),
+      serialNumber: json['passengerSerialNumber']?.toString() ?? json['serialNumber']?.toString() ?? '',
+      booking: PnrPassengerLeg(
+        status: json['bookingStatus']?.toString() ?? '',
+        coach: json['bookingCoach']?.toString(),
+        berthNo: (json['bookingBerthNo'] as num?)?.toInt(),
+        berthCode: json['bookingBerthCode']?.toString(),
+        details: json['bookingStatusDetails']?.toString() ?? '',
+      ),
+      current: PnrPassengerLeg(
+        status: json['currentStatus']?.toString() ?? '',
+        coach: json['currentCoach']?.toString(),
+        berthNo: (json['currentBerthNo'] as num?)?.toInt(),
+        berthCode: json['currentBerthCode']?.toString(),
+        details: json['currentStatusDetails']?.toString() ?? '',
+      ),
     );
   }
 
@@ -135,15 +166,15 @@ class PnrStatus {
   });
 
   factory PnrStatus.fromJson(Map<String, dynamic> json) {
-    final train = json['train'] as Map<String, dynamic>?;
+    final train = json['train'] as Map<String, dynamic>? ?? json['trainInfo'] as Map<String, dynamic>?;
     return PnrStatus(
-      pnr: json['pnr']?.toString() ?? '',
-      trainNumber: train?['number']?.toString() ?? '',
-      trainName: train?['name']?.toString() ?? '',
-      journey: PnrJourney.fromJson(json['journey']),
-      chartStatus: (json['chart'] as Map<String, dynamic>?)?['status']?.toString() ?? '',
-      booking: PnrBooking.fromJson(json['booking']),
-      passengers: (json['passengers'] as List<dynamic>? ?? [])
+      pnr: json['pnrNumber']?.toString() ?? json['pnr']?.toString() ?? '',
+      trainNumber: train?['number']?.toString() ?? train?['train_no']?.toString() ?? json['trainNo']?.toString() ?? '',
+      trainName: train?['name']?.toString() ?? train?['train_name']?.toString() ?? json['trainName']?.toString() ?? '',
+      journey: PnrJourney.fromJson(json['journey'] as Map<String, dynamic>?, json),
+      chartStatus: (json['charting'] as Map<String, dynamic>?)?['status']?.toString() ?? (json['chart'] as Map<String, dynamic>?)?['status']?.toString() ?? json['chartStatus']?.toString() ?? '',
+      booking: PnrBooking.fromJson(json['booking'] as Map<String, dynamic>?, json),
+      passengers: (json['passengers'] as List<dynamic>? ?? json['passengerList'] as List<dynamic>? ?? [])
           .map((p) => PnrPassenger.fromJson(p as Map<String, dynamic>))
           .toList(),
     );

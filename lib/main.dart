@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme/app_theme.dart';
 import 'services/api_service.dart';
@@ -16,9 +18,11 @@ import 'providers/live_tracking_provider.dart';
 import 'providers/search_provider.dart';
 import 'providers/alarm_provider.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'screens/onboarding_screen.dart';
 import 'providers/theme_provider.dart';
 import 'services/alarm_service.dart';
+import 'services/station_lookup_service.dart';
 import 'screens/alarm_trigger_screen.dart';
 import 'screens/splash_screen.dart';
 
@@ -59,6 +63,13 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+
+  await EasyLocalization.ensureInitialized();
 
   // Initialize Hive
   await Hive.initFlutter();
@@ -96,40 +107,45 @@ void main() async {
   await AlarmService().initializeService();
 
   runApp(
-    MultiProvider(
-      providers: [
-        Provider<ApiService>(create: (_) => ApiService()),
-        Provider<HistoryService>(create: (_) => HistoryService()),
-        Provider<RouteCacheService>(create: (_) => RouteCacheService()),
-        Provider<GpsTrackingService>(create: (_) => GpsTrackingService()),
-        Provider<AlarmService>(create: (_) => AlarmService()),
-        ChangeNotifierProvider<AlarmProvider>(create: (ctx) => AlarmProvider(ctx.read<AlarmService>())),
-        ChangeNotifierProxyProvider<ApiService, PnrProvider>(
-          create: (ctx) => PnrProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
-          update: (ctx, api, previous) => previous ?? PnrProvider(api, ctx.read<HistoryService>()),
-        ),
-        ChangeNotifierProxyProvider<ApiService, LiveTrackingProvider>(
-          create: (ctx) => LiveTrackingProvider(
-            ctx.read<ApiService>(),
-            ctx.read<HistoryService>(),
-            ctx.read<RouteCacheService>(),
-            ctx.read<GpsTrackingService>(),
+    EasyLocalization(
+      supportedLocales: const [Locale('en'), Locale('hi')],
+      path: 'assets/translations',
+      fallbackLocale: const Locale('en'),
+      child: MultiProvider(
+        providers: [
+          Provider<ApiService>(create: (_) => ApiService()),
+          Provider<HistoryService>(create: (_) => HistoryService()),
+          Provider<RouteCacheService>(create: (_) => RouteCacheService()),
+          Provider<GpsTrackingService>(create: (_) => GpsTrackingService()),
+          Provider<AlarmService>(create: (_) => AlarmService()),
+          ChangeNotifierProvider<AlarmProvider>(create: (ctx) => AlarmProvider(ctx.read<AlarmService>())),
+          ChangeNotifierProxyProvider<ApiService, PnrProvider>(
+            create: (ctx) => PnrProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
+            update: (ctx, api, previous) => previous ?? PnrProvider(api, ctx.read<HistoryService>()),
           ),
-          update: (ctx, api, previous) => previous ??
-              LiveTrackingProvider(
-                api,
-                ctx.read<HistoryService>(),
-                ctx.read<RouteCacheService>(),
-                ctx.read<GpsTrackingService>(),
-              ),
-        ),
-        ChangeNotifierProxyProvider<ApiService, SearchProvider>(
-          create: (ctx) => SearchProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
-          update: (ctx, api, previous) => previous ?? SearchProvider(api, ctx.read<HistoryService>()),
-        ),
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-      ],
-      child: RailSathiApp(startOnboarded: hasOnboarded),
+          ChangeNotifierProxyProvider<ApiService, LiveTrackingProvider>(
+            create: (ctx) => LiveTrackingProvider(
+              ctx.read<ApiService>(),
+              ctx.read<HistoryService>(),
+              ctx.read<RouteCacheService>(),
+              ctx.read<GpsTrackingService>(),
+            ),
+            update: (ctx, api, previous) => previous ??
+                LiveTrackingProvider(
+                  api,
+                  ctx.read<HistoryService>(),
+                  ctx.read<RouteCacheService>(),
+                  ctx.read<GpsTrackingService>(),
+                ),
+          ),
+          ChangeNotifierProxyProvider<ApiService, SearchProvider>(
+            create: (ctx) => SearchProvider(ctx.read<ApiService>(), ctx.read<HistoryService>()),
+            update: (ctx, api, previous) => previous ?? SearchProvider(api, ctx.read<HistoryService>()),
+          ),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ],
+        child: RailSathiApp(startOnboarded: hasOnboarded),
+      ),
     ),
   );
 }
@@ -145,11 +161,45 @@ class RailSathiApp extends StatefulWidget {
 
 class _RailSathiAppState extends State<RailSathiApp> {
   late bool _onboarded = widget.startOnboarded;
+  String? _syncedLang;
 
   @override
   void initState() {
     super.initState();
     _requestPermissionsOnStartup();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncLanguage(context.locale.languageCode);
+  }
+
+  /// Single place where the UI language reaches everything that isn't a
+  /// widget: the API client (so the proxy returns Hindi station/train names),
+  /// and the alarm's background isolate (no BuildContext there, so it reads
+  /// the language from SharedPreferences).
+  void _syncLanguage(String lang) {
+    if (_syncedLang == lang) return;
+    final previous = _syncedLang;
+    _syncedLang = lang;
+
+    context.read<ApiService>().currentLang = lang;
+    StationLookupService.instance.preload(lang);
+    SharedPreferences.getInstance().then((p) => p.setString('app_lang', lang));
+
+    if (previous != null) {
+      // Results already on screen/in memory were fetched in the old language.
+      // Dropping them forces the next view to refetch rather than show a mix.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<LiveTrackingProvider>()
+          ..clearLive()
+          ..clearHistory();
+        context.read<PnrProvider>().clear();
+        context.read<SearchProvider>().clearSearch();
+      });
+    }
   }
 
   Future<void> _requestPermissionsOnStartup() async {
@@ -172,11 +222,14 @@ class _RailSathiAppState extends State<RailSathiApp> {
   Widget build(BuildContext context) {
     final themeMode = context.watch<ThemeProvider>().themeMode;
     return MaterialApp(
-      title: 'Rail Sathi',
+      title: 'app_title'.tr(),
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.getLightTheme(context.locale.languageCode),
+      darkTheme: AppTheme.getDarkTheme(context.locale.languageCode),
+      localizationsDelegates: context.localizationDelegates,
+      supportedLocales: context.supportedLocales,
+      locale: context.locale,
       navigatorKey: NavigationService.navigatorKey,
       home: SplashScreen(startOnboarded: _onboarded),
     );

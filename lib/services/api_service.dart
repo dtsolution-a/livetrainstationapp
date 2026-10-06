@@ -9,6 +9,8 @@ import '../models/train_history.dart';
 import '../models/search_result.dart';
 import '../models/availability.dart';
 import '../models/fare.dart';
+import '../models/station_board.dart';
+import '../models/train_exception.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -21,13 +23,27 @@ class ApiException implements Exception {
 }
 
 class ApiService {
+
+  Future<List<TrainException>> getTrainExceptions(String date) async {
+    final response = await _get('/trains/exceptions?date=$date');
+    final data = response['data'] as Map<String, dynamic>?;
+    if (data == null) return [];
+    
+    final exceptionsList = data['exceptions'] as List<dynamic>?;
+    if (exceptionsList == null) return [];
+    
+    return exceptionsList.map((e) => TrainException.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  String currentLang = 'en';
   static const _timeout = Duration(seconds: 15);
   static const baseUrl = 'https://squid-app-plx4l.ondigitalocean.app/api';
 
   Future<Map<String, dynamic>> _get(String path) async {
     late final http.Response response;
     try {
-      response = await http.get(Uri.parse('$baseUrl$path')).timeout(_timeout);
+      final sep = path.contains('?') ? '&' : '?';
+      response = await http.get(Uri.parse('$baseUrl$path${sep}lang=$currentLang')).timeout(_timeout);
     } on TimeoutException {
       throw ApiException('The request timed out. Check your connection and try again.');
     } catch (e) {
@@ -47,6 +63,16 @@ class ApiService {
     }
 
     return body;
+  }
+
+  Future<Map<String, dynamic>> getAdsConfig() async {
+    try {
+      final body = await _get('/ads/config');
+      return body['data'] as Map<String, dynamic>;
+    } catch (e) {
+      print('Failed to get ads config: $e');
+      return {};
+    }
   }
 
   Future<PnrStatus> checkPNRStatus(String pnr) async {
@@ -122,5 +148,14 @@ class ApiService {
   ) async {
     final body = await _get('/fare?trainNo=$trainNo&from=$from&to=$to&date=$date&class=$travelClass&quota=$quota');
     return FareBreakdown.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<StationBoard> getStationBoard(String code, int hours) async {
+    final body = await _get('/station/$code/board?hours=$hours');
+    return StationBoard.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> getCoachPosition(String trainNumber) async {
+    return await _get('/train/$trainNumber/coach');
   }
 }

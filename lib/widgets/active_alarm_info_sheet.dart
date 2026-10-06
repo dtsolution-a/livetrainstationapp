@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -41,7 +42,7 @@ class _ActiveAlarmInfoSheetState extends State<ActiveAlarmInfoSheet> {
   @override
   Widget build(BuildContext context) {
     final distanceToTrigger = (widget.remainingKm - widget.triggerDistance).clamp(0.0, double.infinity);
-    final String distanceStr = distanceToTrigger == 0.0 ? 'Triggering soon' : '${distanceToTrigger.toStringAsFixed(1)} km left';
+    final String distanceStr = distanceToTrigger == 0.0 ? 'triggering_soon'.tr() : 'km_left'.tr(args: [distanceToTrigger.toStringAsFixed(1)]);
 
     return Container(
       margin: const EdgeInsets.all(16),
@@ -72,13 +73,13 @@ class _ActiveAlarmInfoSheetState extends State<ActiveAlarmInfoSheet> {
             const SizedBox(height: 16),
             const Icon(Icons.alarm_on_rounded, color: Colors.amber, size: 48),
             const SizedBox(height: 12),
-            const Text(
-              'Alarm Active',
+            Text(
+              'alarm_active'.tr(),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
-              'Set for ${widget.destName}',
+              'set_for'.tr(args: [widget.destName]),
               style: TextStyle(fontSize: 14, color: AppTheme.mutedColor(context)),
               textAlign: TextAlign.center,
             ),
@@ -117,7 +118,7 @@ class _ActiveAlarmInfoSheetState extends State<ActiveAlarmInfoSheet> {
                   widget.onCancel();
                 },
                 icon: const Icon(Icons.close_rounded),
-                label: const Text('Cancel Alarm', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text('cancel_alarm'.tr(), style: TextStyle(fontWeight: FontWeight.bold)),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.statusCancelled,
                   side: const BorderSide(color: AppTheme.statusCancelled),

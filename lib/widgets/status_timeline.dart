@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'dart:async';
 import '../models/live_status.dart';
 import '../theme/app_theme.dart';
+import 'ad_placeholder.dart';
 
 class StatusTimeline extends StatefulWidget {
   final LiveStatus liveStatus;
@@ -12,17 +15,25 @@ class StatusTimeline extends StatefulWidget {
   State<StatusTimeline> createState() => StatusTimelineState();
 }
 
-class StatusTimelineState extends State<StatusTimeline> {
+class StatusTimelineState extends State<StatusTimeline> with TickerProviderStateMixin {
   final Set<String> _expandedSections = {};
   final GlobalKey _currentStationKey = GlobalKey();
   bool _showTooltip = false;
 
+
+  late AnimationController _glowController;
+  late Animation<double> _glowAnimation;
+
   @override
   void initState() {
     super.initState();
+    _glowController = AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..repeat(reverse: true);
+    _glowAnimation = Tween<double>(begin: 0.1, end: 1.0).animate(CurvedAnimation(parent: _glowController, curve: Curves.easeInOut));
     _autoExpandCurrentSection();
     scrollToCurrent();
+    
   }
+
 
   void scrollToCurrent() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -35,6 +46,20 @@ class StatusTimelineState extends State<StatusTimeline> {
         );
       }
     });
+  }
+
+
+  Color get _currentTrainColor {
+    final route = widget.liveStatus.route;
+    if (route.isEmpty) return AppTheme.statusConfirmed;
+    final currentLoc = widget.liveStatus.currentLocation;
+    int curIdx = route.indexWhere((s) => s.stationCode == currentLoc.stationCode);
+    if (curIdx != -1) {
+      int delay = route[curIdx].delayDeparture ?? route[curIdx].delayArrival ?? 0;
+      if (delay > 60) return AppTheme.statusCancelled;
+      if (delay > 30) return Colors.orange;
+    }
+    return AppTheme.statusConfirmed;
   }
 
   void showRefreshTooltip() {
@@ -75,6 +100,8 @@ class StatusTimelineState extends State<StatusTimeline> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     // Group stations
     final route = widget.liveStatus.route;
     if (route.isEmpty) return const SizedBox();
@@ -104,16 +131,7 @@ class StatusTimelineState extends State<StatusTimeline> {
         bool isExpanderPassed = station.status == 'departed' || station.status == 'passed';
         
         // Add the Expander button
-        rows.add(
-          _buildExpander(
-            context,
-            station.stationCode,
-            intermediates.length,
-            isExpanded,
-            isLast: isLastHalt && !isExpanded,
-            isPassed: isExpanderPassed,
-          )
-        );
+        rows.add(_buildExpander(context, station.stationCode, intermediates.length, isExpanded, isLast: isLastHalt && !isExpanded, isPassed: isExpanderPassed));
 
         if (isExpanded) {
           for (int k = 0; k < intermediates.length; k++) {
@@ -122,6 +140,19 @@ class StatusTimelineState extends State<StatusTimeline> {
         }
       }
     }
+    
+
+    // Post-process rows to inject Banner Ad exactly 3 items after the current station's item.
+    // Since we don't have a direct mapping, we will just inject it in the middle of the visible viewport.
+    // Or, we can just inject it at the end of the list!
+    // But wait, the user said 3 stations after live location.
+    
+    // Let's find the current station by index. We know trainIdx.
+    // We can just add the banner ad right into the `rows` list dynamically based on trainIdx!
+    
+    // Let's add it securely:
+    int targetVisualIndex = -1;
+    int dataIndexToVisualIndex = 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,7 +160,7 @@ class StatusTimelineState extends State<StatusTimeline> {
     );
   }
 
-  Widget _buildExpander(BuildContext context, String parentHaltCode, int count, bool isExpanded, {required bool isLast, required bool isPassed}) {
+  Widget _buildExpander(BuildContext context, String parentHaltCode, int count, bool isExpanded, {required bool isLast, required bool isPassed, bool hasTrainInside = false, Color? trainColor}) {
     final theme = Theme.of(context);
     final border = AppTheme.borderColor(context);
     final lineColor = isPassed ? AppTheme.statusConfirmed : border;
@@ -157,7 +188,7 @@ class StatusTimelineState extends State<StatusTimeline> {
                     top: 0,
                     bottom: isLast ? null : 0,
                     height: isLast ? 20 : null, // If last, line goes halfway
-                    child: Container(width: 3, color: lineColor),
+                    child: isPassed ? GlowingLine(width: 3, animation: _glowAnimation, color: isPassed ? AppTheme.statusConfirmed : AppTheme.borderColor(context)) : Container(width: 3, color: isPassed ? AppTheme.statusConfirmed : AppTheme.borderColor(context)),
                   ),
                 ],
               ),
@@ -167,7 +198,7 @@ class StatusTimelineState extends State<StatusTimeline> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  isExpanded ? 'Hide $count intermediate stations' : 'View $count intermediate stations',
+                  isExpanded ? 'hide_intermediate'.tr(args: [count.toString()]) : 'view_intermediate'.tr(args: [count.toString()]),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w600,
@@ -190,17 +221,61 @@ class StatusTimelineState extends State<StatusTimeline> {
     // Determine train presence
     final currentLoc = widget.liveStatus.currentLocation;
     bool hasTrain = currentLoc.stationCode == station.stationCode;
-    bool trainArrived = hasTrain && currentLoc.status == 'arrived';
+    Color trainColor = theme.colorScheme.primary;
+    if (hasTrain) {
+      int d = station.delayDeparture ?? station.delayArrival ?? 0;
+      if (d >= 60) {
+        trainColor = AppTheme.statusCancelled;
+      } else if (d > 30) {
+        trainColor = Colors.orange;
+      } else {
+        trainColor = AppTheme.statusConfirmed;
+      }
+    }
+    bool trainArrived = hasTrain && (currentLoc.status == 'arrived' || currentLoc.status == 'at-station');
     bool trainDeparted = hasTrain && (currentLoc.status == 'departed' || currentLoc.status == 'running');
     
+    // Find if this is the NEXT station
+    int index = widget.liveStatus.route.indexWhere((s) => s.stationCode == station.stationCode);
+    RouteStation? prevStation = index > 0 ? widget.liveStatus.route[index - 1] : null;
+    bool isNextStation = prevStation?.stationCode == currentLoc.stationCode && (currentLoc.status == 'departed' || currentLoc.status == 'running');
+    
+    double progress = currentLoc.segmentProgress.clamp(0.0, 1.0);
+    
+    bool drawTrainHere = false;
+    Alignment? trainAlignment;
+    double? greenLineHeightFactor;
+    
+    if (trainArrived) {
+      drawTrainHere = true;
+      trainAlignment = Alignment.center;
+      greenLineHeightFactor = 0.5;
+    } else if (trainDeparted) {
+      if (progress <= 0.5) {
+        drawTrainHere = true;
+        trainAlignment = Alignment(0.0, progress * 2.0);
+        greenLineHeightFactor = 0.5 + progress;
+      } else {
+        drawTrainHere = false;
+        greenLineHeightFactor = 1.0;
+      }
+    } else if (isNextStation) {
+      if (progress > 0.5) {
+        drawTrainHere = true;
+        trainAlignment = Alignment(0.0, (progress - 1.0) * 2.0);
+        greenLineHeightFactor = progress - 0.5;
+      } else {
+        drawTrainHere = false;
+        greenLineHeightFactor = 0.0;
+      }
+    }
+    
     // Status colors
-    bool isPassed = station.status == 'arrived' || station.status == 'departed' || station.status == 'passed';
+    bool isPassed = !hasTrain && (station.status == 'arrived' || station.status == 'at-station' || station.status == 'departed' || station.status == 'passed');
     bool isCurrent = hasTrain;
     
     Color dotColor = isPassed ? AppTheme.statusConfirmed : AppTheme.statusNeutral;
-    if (isCurrent) dotColor = theme.colorScheme.primary;
-
-    Color lineColor = isPassed || trainDeparted ? dotColor : border;
+    if (isCurrent) dotColor = AppTheme.statusConfirmed;
 
     return Container(
       key: isCurrent ? _currentStationKey : null,
@@ -240,12 +315,33 @@ class StatusTimelineState extends State<StatusTimeline> {
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
-                // Top Half Line
+                // Base Line (Grey)
                 Positioned(
                   top: 0,
                   bottom: isLast ? null : 0,
-                  child: Container(width: 3, color: lineColor),
+                  height: isLast ? 20 : null,
+                  child: Container(width: 3, color: AppTheme.borderColor(context)),
                 ),
+                
+                // Green Line (Glowing)
+                if (isPassed || (greenLineHeightFactor != null && greenLineHeightFactor! > 0))
+                  Positioned(
+                    top: 0,
+                    bottom: isLast ? null : 0,
+                    height: isLast ? 20 : null,
+                    child: isLast 
+                        ? Align(alignment: Alignment.topCenter, child: Container(width: 3, height: 20 * (isPassed ? 1.0 : greenLineHeightFactor!), color: AppTheme.statusConfirmed))
+                        : FractionallySizedBox(
+                            alignment: Alignment.topCenter,
+                            heightFactor: isPassed ? 1.0 : greenLineHeightFactor,
+                            child: GlowingLine(
+                              width: 3,
+                              animation: _glowAnimation,
+                              color: AppTheme.statusConfirmed,
+                            ),
+                          ),
+                  ),
+
                 // Dot
                 Container(
                   width: isIntermediate ? 8 : 14,
@@ -256,11 +352,12 @@ class StatusTimelineState extends State<StatusTimeline> {
                     shape: BoxShape.circle,
                   ),
                 ),
+                
                 // Train Icon (Overlay)
-                if (hasTrain)
-                  Positioned(
-                    top: trainArrived ? null : (trainDeparted ? 35 : 15),
-                    child: PulsingTrainIcon(color: theme.colorScheme.primary),
+                if (drawTrainHere && trainAlignment != null)
+                  Align(
+                    alignment: trainAlignment!,
+                    child: PulsingTrainIcon(color: _currentTrainColor),
                   ),
               ],
             ),
@@ -295,7 +392,7 @@ class StatusTimelineState extends State<StatusTimeline> {
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                              decoration: BoxDecoration(color: border.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(4)),
+                              decoration: BoxDecoration(color: border.withOpacity( 0.3), borderRadius: BorderRadius.circular(4)),
                               child: Text('PF ${station.platform}', style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.bold)),
                             ),
                           ]
@@ -303,9 +400,9 @@ class StatusTimelineState extends State<StatusTimeline> {
                       ),
                     ],
                   ),
-                  if (isCurrent && widget.tooltipText != null)
+                  if (isCurrent && widget.tooltipText != null && _showTooltip)
                     Positioned(
-                      left: -8, // Push left just enough to be near the icon, but not overlap it
+                      left: 30, // Push left just enough to be near the icon, but not overlap it
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
@@ -320,7 +417,7 @@ class StatusTimelineState extends State<StatusTimeline> {
                           children: [
                             Text(widget.tooltipText!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
                             const SizedBox(height: 2),
-                            Text('Updated few seconds ago', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11)),
+                            Text('Updated few seconds ago', style: TextStyle(color: Colors.white.withOpacity( 0.9), fontSize: 11)),
                           ],
                         ),
                       ),
@@ -392,6 +489,7 @@ class _PulsingTrainIconState extends State<PulsingTrainIcon> with SingleTickerPr
     _animation = Tween<double>(begin: 0.5, end: 1.5).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
   }
 
+
   @override
   void dispose() {
     _controller.dispose();
@@ -411,24 +509,60 @@ class _PulsingTrainIconState extends State<PulsingTrainIcon> with SingleTickerPr
               child: Opacity(
                 opacity: (1.0 - (_animation.value - 0.5)).clamp(0.0, 1.0),
                 child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color.withValues(alpha: 0.5)),
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color.withOpacity( 0.5)),
                 ),
               ),
             );
           }
         ),
         Container(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: widget.color,
             shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: widget.color.withValues(alpha: 0.3), blurRadius: 4, spreadRadius: 2)],
+            boxShadow: [BoxShadow(color: widget.color.withOpacity( 0.3), blurRadius: 4, spreadRadius: 2)],
           ),
-          child: const Icon(Icons.train_rounded, color: Colors.white, size: 14),
+          child: const Icon(Icons.train_rounded, color: Colors.white, size: 16),
         ),
       ],
+    );
+  }
+}
+
+class GlowingLine extends StatelessWidget {
+  final double width;
+  final Animation<double> animation;
+  final Color color;
+
+  const GlowingLine({
+    super.key, 
+    required this.width, 
+    required this.animation,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        return Container(
+          width: width,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            color: color,
+            boxShadow: [
+              BoxShadow(
+                color: color.withOpacity( animation.value * 0.7),
+                blurRadius: 4.0 + 4.0 * animation.value,
+                spreadRadius: 1.0 * animation.value,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

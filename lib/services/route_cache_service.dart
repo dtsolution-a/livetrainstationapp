@@ -24,17 +24,21 @@ class RouteCacheService {
 
   final Box _box = Hive.box('route_cache');
 
-  String _key(String trainNo, String date) => '$trainNo|${date.isEmpty ? 'NA' : date}';
+  /// Entries are stored per language because the cached route carries
+  /// localized station names; Hindi names must not come back in English mode
+  /// (or vice versa) when the GPS fallback rebuilds a status from the cache.
+  String _key(String trainNo, String date, String lang) =>
+      '$trainNo|${date.isEmpty ? 'NA' : date}|$lang';
 
-  Future<void> save(LiveStatus status, String date) async {
+  Future<void> save(LiveStatus status, String date, {String lang = 'en'}) async {
     if (status.route.isEmpty) return;
-    await _put(_key(status.trainNumber, date), json.encode(status.toJson()));
+    await _put(_key(status.trainNumber, date, lang), json.encode(status.toJson()));
   }
 
   /// Caches a schedule-only route from a plain train-info lookup (no live
   /// position yet). `currentLocation` is left empty; callers only rely on
   /// `route` for GPS matching.
-  Future<void> saveFromTrainInfo(TrainInfo info, String date) async {
+  Future<void> saveFromTrainInfo(TrainInfo info, String date, {String lang = 'en'}) async {
     if (info.route.isEmpty) return;
 
     final routeStations = <RouteStation>[];
@@ -61,24 +65,26 @@ class RouteCacheService {
       currentLocation: CurrentLocation(stationCode: '', sequence: 0, status: '', isHalt: false, segmentProgress: 0),
       route: routeStations,
     );
-    await _put(_key(info.trainNumber, date), json.encode(status.toJson()));
+    await _put(_key(info.trainNumber, date, lang), json.encode(status.toJson()));
   }
 
-  /// Returns the last cached route for this train/date, or falls back to
-  /// any cached route for the train number if the exact date isn't found
-  /// (schedules rarely change day-to-day, and a stale route is still far
+  /// Returns the last cached route for this train/date in [lang], falling
+  /// back to the same train in the other language (schedules rarely change
+  /// day-to-day, and a stale or differently-localized route is still far
   /// better than no route at all when offline).
-  LiveStatus? get(String trainNo, String date) {
-    final exact = _box.get(_key(trainNo, date)) as String?;
+  LiveStatus? get(String trainNo, String date, {String lang = 'en'}) {
+    final exact = _box.get(_key(trainNo, date, lang)) as String?;
     if (exact != null) return _decode(exact);
 
+    String? sameLang;
+    String? anyLang;
     for (final k in _box.keys) {
-      if (k is String && k != _orderKey && k.startsWith('$trainNo|')) {
-        final raw = _box.get(k) as String?;
-        if (raw != null) return _decode(raw);
-      }
+      if (k is! String || k == _orderKey || !k.startsWith('$trainNo|')) continue;
+      anyLang ??= k;
+      if (k.endsWith('|$lang')) sameLang ??= k;
     }
-    return null;
+    final raw = _box.get(sameLang ?? anyLang) as String?;
+    return raw == null ? null : _decode(raw);
   }
 
   LiveStatus? _decode(String raw) {

@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../services/station_lookup_service.dart';
@@ -25,7 +26,7 @@ class TrainField extends StatelessWidget {
       initialValue: TextEditingValue(text: initialValue ?? ''),
       optionsBuilder: (TextEditingValue value) async {
         if (value.text.trim().isEmpty) return const Iterable<TrainEntry>.empty();
-        return StationLookupService.instance.searchTrains(value.text);
+        return StationLookupService.instance.searchTrains(value.text, lang: context.locale.languageCode);
       },
       displayStringForOption: (t) => t.number,
       onSelected: (t) => onChanged(t.number),
@@ -35,7 +36,23 @@ class TrainField extends StatelessWidget {
           focusNode: focusNode,
           onChanged: onChanged,
           onSubmitted: (_) => onFieldSubmitted(),
-          decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.train)),
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: const Icon(Icons.train),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, child) {
+                if (value.text.isEmpty) return const SizedBox.shrink();
+                return IconButton(
+                  icon: const Icon(Icons.clear_rounded, size: 20),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                );
+              },
+            ),
+          ),
         );
       },
       optionsViewBuilder: (context, onSelected, options) {

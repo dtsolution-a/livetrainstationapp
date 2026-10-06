@@ -37,6 +37,16 @@ class PremiumTextField extends StatelessWidget {
         labelText: labelText,
         hintText: hintText,
         prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: theme.colorScheme.primary) : null,
+        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, child) {
+            if (value.text.isEmpty) return const SizedBox.shrink();
+            return IconButton(
+              icon: const Icon(Icons.clear_rounded, size: 20),
+              onPressed: () => controller.clear(),
+            );
+          },
+        ),
         filled: true,
         fillColor: theme.cardColor,
         border: OutlineInputBorder(

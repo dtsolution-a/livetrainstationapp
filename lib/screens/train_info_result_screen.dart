@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../models/train_info.dart';
 import '../theme/app_theme.dart';
@@ -52,7 +53,7 @@ class TrainInfoResultScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Travel Time', style: theme.textTheme.labelLarge?.copyWith(color: AppTheme.mutedColor(context))),
+                      Text('travel_time'.tr(), style: theme.textTheme.labelLarge?.copyWith(color: AppTheme.mutedColor(context))),
                       Text(data.travelTime, style: theme.textTheme.labelLarge),
                     ],
                   ),
@@ -60,7 +61,7 @@ class TrainInfoResultScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Type', style: theme.textTheme.labelLarge?.copyWith(color: AppTheme.mutedColor(context))),
+                      Text('train_type'.tr(), style: theme.textTheme.labelLarge?.copyWith(color: AppTheme.mutedColor(context))),
                       Text(data.type, style: theme.textTheme.labelLarge),
                     ],
                   ),
@@ -68,7 +69,7 @@ class TrainInfoResultScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text('Train Route', style: theme.textTheme.titleLarge),
+            Text('train_route'.tr(), style: theme.textTheme.titleLarge),
             const SizedBox(height: 16),
             ...data.route.map((stop) => _buildStopCard(context, stop)),
           ],
@@ -107,8 +108,8 @@ class TrainInfoResultScreen extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(stop.arrival == '--' ? 'Starts' : stop.arrival, style: theme.textTheme.titleMedium),
-                Text('Day ${stop.day}', style: theme.textTheme.labelLarge?.copyWith(color: AppTheme.mutedColor(context))),
+                Text(stop.arrival == '--' ? 'starts'.tr() : stop.arrival, style: theme.textTheme.titleMedium),
+                Text('day_n'.tr(args: ['${stop.day}']), style: theme.textTheme.labelLarge?.copyWith(color: AppTheme.mutedColor(context))),
               ],
             ),
           ],

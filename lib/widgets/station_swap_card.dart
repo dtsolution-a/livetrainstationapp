@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'premium_card.dart';
 import 'premium_button.dart';
@@ -52,16 +53,16 @@ class _StationSwapCardState extends State<StationSwapCard> {
               Column(
                 children: [
                   StationField(
-                    label: 'From Station',
-                    hint: 'e.g. NDLS',
+                    label: 'from_station'.tr(),
+                    hint: 'eg_ndls'.tr(),
                     initialValue: _from,
                     onChanged: (v) => _from = v,
                     key: ValueKey('from_$_swapCounter'),
                   ),
                   const SizedBox(height: 12),
                   StationField(
-                    label: 'To Station',
-                    hint: 'e.g. MMCT',
+                    label: 'to_station'.tr(),
+                    hint: 'eg_mmct'.tr(),
                     initialValue: _to,
                     onChanged: (v) => _to = v,
                     key: ValueKey('to_$_swapCounter'),
@@ -131,7 +132,7 @@ class _StationSwapCardState extends State<StationSwapCard> {
                   const Icon(Icons.directions_transit_rounded, color: Colors.white, size: 22),
                   const SizedBox(width: 8),
                   Text(
-                    'Search Trains',
+                    'search_trains'.tr(),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,

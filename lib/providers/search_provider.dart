@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../models/search_result.dart';
 import '../models/availability.dart';
@@ -40,7 +41,7 @@ class SearchProvider with ChangeNotifier {
       _error = e.message;
       return null;
     } catch (e) {
-      _error = 'An error occurred. Please try again.';
+      _error = 'err_generic'.tr();
       return null;
     } finally {
       _isLoading = false;
@@ -67,7 +68,7 @@ class SearchProvider with ChangeNotifier {
       _error = e.message;
       return null;
     } catch (e) {
-      _error = 'An error occurred. Please try again.';
+      _error = 'err_generic'.tr();
       return null;
     } finally {
       _isLoading = false;
@@ -94,7 +95,7 @@ class SearchProvider with ChangeNotifier {
       _error = e.message;
       return null;
     } catch (e) {
-      _error = 'An error occurred. Please try again.';
+      _error = 'err_generic'.tr();
       return null;
     } finally {
       _isLoading = false;

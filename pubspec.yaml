@@ -53,7 +53,9 @@ dependencies:
   simple_pip_mode: ^1.1.0
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
-
+  share_plus: ^13.3.0
+  easy_localization: ^3.0.8
+  wakelock_plus: ^1.8.0
 dependency_overrides:
   objective_c:
     path: ./dummy_objective_c
@@ -73,9 +75,9 @@ dev_dependencies:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/images/logo.png"
+  image_path: "assets/images/asw_padded.png"
   adaptive_icon_background: "#34908B"
-  adaptive_icon_foreground: "assets/images/logo_padded.png"
+  adaptive_icon_foreground: "assets/images/asw_padded.png"
   min_sdk_android: 21
 
 # For information on the generic Dart part of this file, see the
@@ -91,9 +93,12 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
+    - assets/translations/
     - assets/data/stations.json
     - assets/data/stations_geo.json
     - assets/data/trains.json
+    - assets/data/stations_hi.json
+    - assets/data/trains_hi.json
     - assets/images/
     - assets/audio/alarm.wav
   #   - images/a_dot_ham.jpeg

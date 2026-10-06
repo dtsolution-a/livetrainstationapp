@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../services/alarm_service.dart';
 import '../services/route_cache_service.dart';
@@ -69,7 +70,7 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
     // Re-arm with a tighter buffer so it fires again soon rather than not
     // at all; carry forward whatever route we still have cached so GPS
     // fallback keeps working through the snooze window too.
-    final cachedRoute = RouteCacheService().get(widget.trainNo!, widget.date ?? '');
+    final cachedRoute = RouteCacheService().get(widget.trainNo!, widget.date ?? '', lang: context.locale.languageCode);
     await AlarmService().startAlarm(
       widget.trainNo!,
       widget.date ?? '',
@@ -115,8 +116,8 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
                   child: Icon(Icons.notifications_active_rounded, color: Theme.of(context).colorScheme.primary, size: 80),
                 ),
                 const SizedBox(height: 24),
-                const Text(
-                  'DESTINATION AHEAD',
+                Text(
+                  'dest_ahead'.tr(),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.5),
                   textAlign: TextAlign.center,
                 ),
@@ -128,7 +129,7 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Only ${widget.distance.toStringAsFixed(1)} km remaining',
+                  'only_km_remaining'.tr(args: [widget.distance.toStringAsFixed(1)]),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                   textAlign: TextAlign.center,
                 ),
@@ -140,8 +141,8 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
                       color: Colors.black.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text(
-                      'Based on GPS estimate (offline)',
+                    child: Text(
+                      'gps_estimate_offline'.tr(),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -152,7 +153,7 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
                   child: ElevatedButton.icon(
                     onPressed: _busy ? null : _dismiss,
                     icon: const Icon(Icons.stop_circle_rounded),
-                    label: const Text('DISMISS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    label: Text('dismiss'.tr(), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -164,7 +165,7 @@ class _AlarmTriggerScreenState extends State<AlarmTriggerScreen> with SingleTick
                   TextButton.icon(
                     onPressed: _busy ? null : _snooze,
                     icon: const Icon(Icons.snooze_rounded),
-                    label: const Text('Snooze 2 km', style: TextStyle(fontWeight: FontWeight.w600)),
+                    label: Text('snooze_2km'.tr(), style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 ],
               ],

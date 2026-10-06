@@ -1,10 +1,15 @@
+import '../services/station_lookup_service.dart';
 import 'package:flutter/material.dart';
+
+import 'package:easy_localization/easy_localization.dart';
+import '../utils/l10n.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
 
 import '../models/user_profile.dart';
 import '../providers/alarm_provider.dart';
 import '../services/profile_service.dart';
+import '../services/history_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/active_alarm_card.dart';
 import '../widgets/ad_placeholder.dart';
@@ -12,10 +17,14 @@ import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
 import '../widgets/search_sheets.dart';
 
+
+import '../widgets/station_field.dart';
+import 'station_board_screen.dart';
 import 'search_screen.dart';
 import 'live_screen.dart';
 import 'bookings_screen.dart';
 import 'profile_screen.dart';
+
 import '../providers/theme_provider.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -27,20 +36,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _searchController = TextEditingController();
+  String _boardStation = '';
+  int _boardFieldKey = 0;
   final _profileService = ProfileService();
+  final _historyService = HistoryService();
   UserProfile? _profile;
-  
-  int _bannerIndex = 0;
-  final List<String> _bannerTexts = ['Your Smart\nCompanion', 'Live Train\nTracking', 'Instant PNR\nStatus', 'Seat\nAvailability'];
-  Timer? _bannerTimer;
-
   @override
   void initState() {
     super.initState();
     _loadProfile();
-    _bannerTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (mounted) setState(() => _bannerIndex = (_bannerIndex + 1) % _bannerTexts.length);
-    });
   }
 
   Future<void> _loadProfile() async {
@@ -51,23 +55,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _searchController.dispose();
-    _bannerTimer?.cancel();
     super.dispose();
   }
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 5) return 'Up late? Night owl 🦉';
-    if (hour < 12) return 'Rise & Shine 🌅';
-    if (hour < 17) return 'Good Afternoon ☕';
-    if (hour < 21) return 'Good Evening 🌇';
-    return 'Good Night 🌙';
+    if (hour < 5) return 'greeting_night_owl'.tr();
+    if (hour < 12) return 'greeting_morning'.tr();
+    if (hour < 17) return 'greeting_afternoon'.tr();
+    if (hour < 21) return 'greeting_evening'.tr();
+    return 'greeting_night'.tr();
   }
 
   void _navigate(int index, {String? mode, String? query}) {
     Widget? targetScreen;
     if (index == 1) {
-      targetScreen = SearchScreen(initialQuery: query);
+      targetScreen = SearchScreen(initialQuery: query, onNavigate: _navigate);
     } else if (index == 2) {
       targetScreen = LiveScreen(initialMode: mode, initialQuery: query);
     } else if (index == 3) {
@@ -100,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final profile = _profile;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
         child: Padding(
@@ -141,15 +144,34 @@ class _HomeScreenState extends State<HomeScreen> {
                                 const SizedBox(width: 8),
                                 Consumer<ThemeProvider>(
                                   builder: (context, themeProvider, _) {
-                                    return GestureDetector(
-                                      onTap: () {
-                                        themeProvider.setTheme(isDark ? ThemeMode.light : ThemeMode.dark);
-                                      },
-                                      child: Icon(
-                                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                                        size: 20,
-                                        color: theme.colorScheme.primary,
-                                      ),
+                                    return Row(
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () {
+                                            themeProvider.setTheme(isDark ? ThemeMode.light : ThemeMode.dark);
+                                          },
+                                          child: Icon(
+                                            isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                                            size: 20,
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        GestureDetector(
+                                          onTap: () {
+                                            if (context.locale.languageCode == 'en') {
+                                              context.setLocale(const Locale('hi'));
+                                            } else {
+                                              context.setLocale(const Locale('en'));
+                                            }
+                                          },
+                                          child: Icon(
+                                            Icons.translate_rounded,
+                                            size: 20,
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                        ),
+                                      ],
                                     );
                                   }
                                 ),
@@ -157,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              (profile != null && profile.name.isNotEmpty) ? profile.name : 'Traveller',
+                              (profile != null && profile.name.isNotEmpty) ? L10n.displayName(profile.name) : 'traveller'.tr(),
                               style: theme.textTheme.displayMedium,
                             ),
                             const SizedBox(height: 10),
@@ -174,7 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      'Live Train Tracking',
+                                      'live_train_tracking'.tr(),
                                       style: theme.textTheme.labelMedium?.copyWith(
                                         color: isDark ? AppTheme.darkBackground : Colors.white,
                                         fontWeight: FontWeight.bold,
@@ -224,12 +246,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (from.isNotEmpty && to.isNotEmpty) {
                           _navigate(1, mode: 'search', query: '$from|$to');
                         } else {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter both stations')));
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('please_enter_both_stations'.tr())));
                         }
                       },
                     ),
                     const SizedBox(height: 16),
                     _buildTrackAndCheckCard(context),
+                    const SizedBox(height: 16),
+                    _buildStationBoardCard(context),
                   ],
                 ),
               ),
@@ -247,125 +271,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
 
-              const SizedBox(height: 10), // Added to prevent banner from touching the card above it
-
-              // Service Banner
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // 1. Base Card (Invisible text holds the exact height needed)
-                    PremiumCard(
-                      margin: EdgeInsets.zero,
-                      padding: const EdgeInsets.all(24),
-                      backgroundColor: theme.colorScheme.primary,
-                      child: SizedBox(
-                        width: double.infinity, // Force full width!
-                        child: Visibility(
-                          maintainSize: true,
-                          maintainAnimation: true,
-                          maintainState: true,
-                          visible: false,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('INDIAN RAILWAYS', style: theme.textTheme.labelLarge),
-                              const SizedBox(height: 8),
-                              Text('Live Train\nTracking', style: theme.textTheme.headlineMedium?.copyWith(height: 1.2)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    
-                    // 2. The Doodle
-                    Positioned(
-                      right: -10,
-                      bottom: -10, // Pops out slightly from the bottom
-                      top: -30,    // Pops out massively from the top
-                      left: 30,    // Don't bleed out of the left screen edge
-                      child: Image.asset(
-                        'assets/images/doodle.png',
-                        fit: BoxFit.contain,
-                        alignment: Alignment.centerRight,
-                        errorBuilder: (context, error, stackTrace) => const SizedBox(),
-                      ),
-                    ),
-
-                    // 2.5 Gradient Overlay (Fades left-to-right to keep text readable)
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [
-                                theme.colorScheme.primary, // 100% solid on the left
-                                theme.colorScheme.primary.withValues(alpha: 0.85),
-                                theme.colorScheme.primary.withValues(alpha: 0.0), // 100% transparent on the right
-                              ],
-                              stops: const [0.0, 0.4, 0.9],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 3. The Text (Rendered on top of the doodle so it remains readable)
-                    Positioned(
-                      left: 24,
-                      top: 24,
-                      right: 120, // Prevents text from drawing over the character on the right
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'INDIAN RAILWAYS',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: isDark ? AppTheme.darkBackground.withValues(alpha: 0.7) : Colors.white70,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 400),
-                            transitionBuilder: (Widget child, Animation<double> animation) {
-                              return FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(begin: const Offset(0.0, 0.2), end: Offset.zero).animate(animation),
-                                  child: child,
-                                ),
-                              );
-                            },
-                            child: Text(
-                              _bannerTexts[_bannerIndex],
-                              key: ValueKey<int>(_bannerIndex),
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                color: isDark ? AppTheme.darkBackground : Colors.white,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              const AdPlaceholder(type: AdType.native, height: 120),
-
-              const SizedBox(height: 24),
 
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Text('Quick Access', style: theme.textTheme.titleLarge),
+                child: Text('quick_access'.tr(), style: theme.textTheme.titleLarge),
               ),
               const SizedBox(height: 16),
               Padding(
@@ -378,54 +287,33 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisSpacing: 12,
                   childAspectRatio: 0.85,
                   children: [
-                    _buildQuickCard(context, 'Search', Icons.search_rounded, () => _navigate(1, mode: 'search')),
-                    _buildQuickCard(context, 'Live Train', Icons.online_prediction_rounded, () => _navigate(2, mode: 'train')),
-                    _buildQuickCard(context, 'PNR Status', Icons.credit_card_rounded, () => _navigate(3)),
-                    _buildQuickCard(context, 'Seat Avail', Icons.event_seat_rounded, () => showAvailabilitySheet(context)),
-                    _buildQuickCard(context, 'Fare Info', Icons.payments_rounded, () => showFareSheet(context)),
-                    _buildQuickCard(context, 'History', Icons.history_rounded, () => _navigate(2, mode: 'history')),
-                    _buildQuickCard(context, 'About', Icons.info_outline_rounded, () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('RaiilSaathi v1.0')))),
-                    _buildQuickCard(context, 'Profile', Icons.person_rounded, () => _navigate(4)),
+                    _buildQuickCard(context, 'search_trains'.tr(), Icons.search_rounded, () => _navigate(1, mode: 'search')),
+                    _buildQuickCard(context, 'live_train_status'.tr(), Icons.online_prediction_rounded, () => _navigate(2, mode: 'train')),
+                    _buildQuickCard(context, 'pnr_status'.tr(), Icons.credit_card_rounded, () => _navigate(3)),
+                    _buildQuickCard(context, 'settings'.tr(), Icons.person_rounded, () => _navigate(4)),
                   ],
                 ),
               ),
 
               const SizedBox(height: 32),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Popular Routes', style: theme.textTheme.titleLarge),
-                    GestureDetector(
-                      onTap: () => _navigate(1, mode: 'search'),
-                      child: Text(
-                        'See all',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Column(
-                  children: [
-                    _buildRouteCard(context, 'Delhi', 'NDLS', 'Mumbai', 'MMCT', () => _navigate(1, mode: 'search', query: 'NDLS|MMCT')),
-                    _buildRouteCard(context, 'Ahmedabad', 'ADI', 'Jaipur', 'JP', () => _navigate(1, mode: 'search', query: 'ADI|JP')),
-                  ],
-                ),
-              ),
+              _buildRecentHistorySection(context, theme),
             ],
           ),
         ),
       ),
-    ));
+      ),
+      bottomNavigationBar: Container(
+        color: theme.scaffoldBackgroundColor,
+        child: const SafeArea(
+          child: AdPlaceholder(type: AdType.banner, height: 60),
+        ),
+      ),
+    );
+
+    return scaffold;
   }
+
 
   Widget _buildQuickCard(BuildContext context, String label, IconData icon, VoidCallback onTap) {
     final theme = Theme.of(context);
@@ -448,38 +336,213 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildRouteCard(BuildContext context, String from, String fromCode, String to, String toCode, VoidCallback onTap) {
+  int _historyTabIndex = 0;
+
+  Widget _buildRecentHistorySection(BuildContext context, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Text('recent_history'.tr(), style: theme.textTheme.titleLarge),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildHistoryTab(0, 'tab_live_trains'.tr(), Icons.train_rounded, theme),
+                const SizedBox(width: 8),
+                _buildHistoryTab(1, 'tab_pnr'.tr(), Icons.credit_card_rounded, theme),
+                const SizedBox(width: 8),
+                _buildHistoryTab(2, 'tab_routes'.tr(), Icons.route_rounded, theme),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: _buildHistoryContent(theme),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHistoryTab(int index, String label, IconData icon, ThemeData theme) {
+    bool isSelected = _historyTabIndex == index;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _historyTabIndex = index;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? theme.colorScheme.primary : theme.cardColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? theme.colorScheme.primary : theme.dividerColor),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: isSelected ? Colors.white : theme.iconTheme.color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? Colors.white : theme.textTheme.bodyMedium?.color,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryContent(ThemeData theme) {
+    if (_historyTabIndex == 0) {
+      final trains = _historyService.trainHistory;
+      if (trains.isEmpty) return Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('no_live_train_history'.tr())));
+      return Column(
+        children: trains.take(5).map((t) {
+          final parts = t.split('|');
+          final tNo = parts[0];
+          final tName = StationLookupService.instance.trainName(tNo, parts.length > 1 ? parts[1] : '', context.locale.languageCode);
+          return PremiumCard(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
+            onTap: () => _navigate(2, mode: 'train', query: tNo),
+            child: Row(
+              children: [
+                Icon(Icons.train_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tNo, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      if (tName.isNotEmpty) Text(tName, style: TextStyle(fontSize: 12, color: theme.hintColor)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
+              ],
+            ),
+          );
+        }).toList(),
+      );
+    } else if (_historyTabIndex == 1) {
+      final pnrs = _historyService.pnrHistory;
+      if (pnrs.isEmpty) return Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('no_pnr_search_history'.tr())));
+      return Column(
+        children: pnrs.take(5).map((pnr) => PremiumCard(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          onTap: () => _navigate(3, query: pnr),
+          child: Row(
+            children: [
+              Icon(Icons.credit_card_rounded, color: theme.colorScheme.primary),
+              const SizedBox(width: 16),
+              Expanded(child: Text(pnr, style: const TextStyle(fontWeight: FontWeight.bold))),
+              const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
+            ],
+          ),
+        )).toList(),
+      );
+    } else {
+      final routes = _historyService.routeHistory;
+      if (routes.isEmpty) return Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('no_route_search_history'.tr())));
+      return Column(
+        children: routes.take(5).map((r) {
+          final parts = r.split('|');
+          final from = parts[0];
+          final to = parts.length > 1 ? parts[1] : '';
+          return PremiumCard(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
+            onTap: () => _navigate(1, mode: 'search', query: r),
+            child: Row(
+              children: [
+                Icon(Icons.route_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 16),
+                Expanded(child: Text('$from  →  $to', style: const TextStyle(fontWeight: FontWeight.bold))),
+                const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
+              ],
+            ),
+          );
+        }).toList(),
+      );
+    }
+  }
+
+  void _openStationBoard() {
+    final code = _boardStation.trim();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('board_pick_station'.tr())));
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => StationBoardScreen(initialCode: code)));
+  }
+
+  Widget _buildStationBoardCard(BuildContext context) {
     final theme = Theme.of(context);
     return PremiumCard(
-      onTap: onTap,
-      child: Row(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(from, style: theme.textTheme.titleMedium),
-                Text(fromCode, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontSize: 12)),
-              ],
-            ),
+          Row(
+            children: [
+              Icon(Icons.departure_board_rounded, color: theme.colorScheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'station_board_title'.tr(),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
           ),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.tertiary.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.swap_horiz_rounded, color: theme.colorScheme.primary, size: 20),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(to, style: theme.textTheme.titleMedium),
-                Text(toCode, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontSize: 12)),
-              ],
-            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: StationField(
+                  key: ValueKey('board_$_boardFieldKey'),
+                  label: 'search_station'.tr(),
+                  hint: 'enter_station_name'.tr(),
+                  onChanged: (v) => _boardStation = v,
+                ),
+              ),
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: _openStationBoard,
+                child: Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -494,7 +557,7 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Track Train or PNR Status',
+            'track_train_or_pnr'.tr(),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onSurface,
@@ -507,7 +570,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: TextField(
                   controller: _searchController,
                   decoration: InputDecoration(
-                    hintText: 'Enter 5-digit Train No. or 10-digit PNR',
+                    hintText: 'enter_train_number'.tr(),
                     hintStyle: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
                     prefixIcon: Icon(Icons.search_rounded, color: theme.colorScheme.primary),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0), // Use 0 vertical since decoration handles it

@@ -1,3 +1,4 @@
+import 'train_exception.dart';
 class TimeInfo {
   final String scheduled;
   final String actual;
@@ -18,17 +19,21 @@ class TimeInfo {
 
 class CurrentLocation {
   final String stationCode;
+  final String stationName;
   final int sequence;
   final String status;
   final bool isHalt;
   final double segmentProgress;
+  final double distanceFromOriginKm;
 
   CurrentLocation({
     required this.stationCode,
+    this.stationName = '',
     required this.sequence,
     required this.status,
     required this.isHalt,
     required this.segmentProgress,
+    this.distanceFromOriginKm = 0.0,
   });
 
   factory CurrentLocation.fromJson(Map<String, dynamic>? json) {
@@ -38,10 +43,12 @@ class CurrentLocation {
     }
     return CurrentLocation(
       stationCode: json['stationCode']?.toString() ?? '',
+      stationName: json['stationName']?.toString() ?? '',
       sequence: (json['sequence'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? '',
       isHalt: json['isHalt'] == true,
       segmentProgress: (json['segmentProgress'] as num?)?.toDouble() ?? 0.0,
+      distanceFromOriginKm: (json['distanceFromOriginKm'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
@@ -128,6 +135,7 @@ class LiveStatus {
   final String statusNote;
   final CurrentLocation currentLocation;
   final List<RouteStation> route;
+  final TrainException? exception;
 
   LiveStatus({
     required this.trainNumber,
@@ -137,6 +145,7 @@ class LiveStatus {
     required this.statusNote,
     required this.currentLocation,
     required this.route,
+  this.exception,
   });
 
   factory LiveStatus.fromJson(Map<String, dynamic> json) {

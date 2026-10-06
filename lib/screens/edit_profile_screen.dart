@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 
@@ -46,13 +47,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _save() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+
+    if (name.isEmpty && email.isEmpty && phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill at least one field')),
+      );
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
 
     final profile = UserProfile(
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
-      phone: _phoneController.text.trim(),
+      name: name,
+      email: email,
+      phone: phone,
       photoPath: _photoPath,
     );
     await _profileService.saveProfile(profile);
@@ -67,7 +79,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final muted = AppTheme.mutedColor(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Profile')),
+      appBar: AppBar(title: Text('edit_profile'.tr())),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -117,19 +129,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 40),
                 PremiumTextField(
                   controller: _nameController,
-                  labelText: 'Full Name',
+                  labelText: 'full_name'.tr(),
                   prefixIcon: Icons.person_rounded,
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+                  validator: (v) => null,
                 ),
                 const SizedBox(height: 16),
                 PremiumTextField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  labelText: 'Email',
+                  labelText: 'email'.tr(),
                   prefixIcon: Icons.email_rounded,
                   validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Email is required';
-                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) return 'Enter a valid email';
+                    if (v != null && v.trim().isNotEmpty) {
+                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) return 'email_invalid'.tr();
+                    }
                     return null;
                   },
                 ),
@@ -138,11 +151,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   maxLength: 10,
-                  labelText: 'Phone Number',
+                  labelText: 'phone_number'.tr(),
                   prefixIcon: Icons.phone_rounded,
                   validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Phone number is required';
-                    if (!RegExp(r'^\d{10}$').hasMatch(v.trim())) return 'Enter a valid 10-digit number';
+                    if (v != null && v.trim().isNotEmpty) {
+                      if (!RegExp(r'^\d{10}$').hasMatch(v.trim())) return 'phone_invalid'.tr();
+                    }
                     return null;
                   },
                 ),
@@ -152,7 +166,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   child: PremiumButton(
                     onPressed: _saving ? null : _save,
                     isLoading: _saving,
-                    text: 'Save Changes',
+                    text: 'save_changes'.tr(),
                     icon: Icons.check_rounded,
                   ),
                 ),

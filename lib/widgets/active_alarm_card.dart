@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../providers/alarm_provider.dart';
 import '../theme/app_theme.dart';
@@ -16,13 +17,11 @@ class ActiveAlarmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final destName = alarm.destName ?? alarm.destCode ?? 'destination';
+    final destName = alarm.destName ?? alarm.destCode ?? 'destination_word'.tr();
     final distance = alarm.triggerDistance;
     final subtitle = distance == null
-        ? 'Train ${alarm.trainNo}'
-        : (distance == 0
-            ? 'Train ${alarm.trainNo} · alert on arrival'
-            : 'Train ${alarm.trainNo} · alert ${distance.toInt()} km before');
+        ? 'train_n'.tr(args: ['${alarm.trainNo}'])
+        : 'train_alert_km'.tr(args: ['${alarm.trainNo}', '${distance.toInt()}']);
 
     return Material(
       color: Colors.transparent,
@@ -48,7 +47,7 @@ class ActiveAlarmCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Alarm armed for $destName',
+                    Text('alarm_armed_for'.tr(args: [destName]),
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
@@ -59,7 +58,7 @@ class ActiveAlarmCard extends StatelessWidget {
               IconButton(
                 onPressed: () => alarm.cancel(),
                 icon: const Icon(Icons.close_rounded, size: 20),
-                tooltip: 'Cancel alarm',
+                tooltip: 'cancel_alarm'.tr(),
                 color: AppTheme.mutedColor(context),
               ),
             ],

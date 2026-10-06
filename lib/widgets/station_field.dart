@@ -1,12 +1,13 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../services/station_lookup_service.dart';
 import 'suggestion_list.dart';
 
-/// Station code text field with offline autocomplete by name or code
-/// (e.g. typing "new delhi" suggests "NDLS — New Delhi"). Free text is
-/// still accepted — picking a suggestion just fills in its code.
-class StationField extends StatelessWidget {
+/// Station code text field with offline autocomplete by name or code.
+/// After selecting a suggestion, shows "NDLS - New Delhi" in the field
+/// but passes only the code (e.g. "NDLS") back via [onChanged].
+class StationField extends StatefulWidget {
   final String label;
   final String? hint;
   final String? initialValue;
@@ -21,26 +22,58 @@ class StationField extends StatelessWidget {
   });
 
   @override
+  State<StationField> createState() => _StationFieldState();
+}
+
+class _StationFieldState extends State<StationField> {
+  @override
   Widget build(BuildContext context) {
     return Autocomplete<StationEntry>(
-      initialValue: TextEditingValue(text: initialValue ?? ''),
+      initialValue: TextEditingValue(text: widget.initialValue ?? ''),
       optionsBuilder: (TextEditingValue value) async {
-        if (value.text.trim().isEmpty) return const Iterable<StationEntry>.empty();
-        return StationLookupService.instance.searchStations(value.text);
+        // Strip " - Station Name" part if user typed a selection before
+        final query = value.text.contains(' - ')
+            ? value.text.split(' - ').first.trim()
+            : value.text.trim();
+        if (query.isEmpty) return const Iterable<StationEntry>.empty();
+        return StationLookupService.instance.searchStations(query, lang: context.locale.languageCode);
       },
-      displayStringForOption: (s) => s.code,
-      onSelected: (s) => onChanged(s.code),
+      // Show "NDLS - New Delhi" in the text field after selection
+      displayStringForOption: (s) => '${s.code} - ${s.name}',
+      onSelected: (s) {
+        // Only pass the code to the search function
+        widget.onChanged(s.code);
+      },
       fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
         return TextField(
           controller: controller,
           focusNode: focusNode,
           textCapitalization: TextCapitalization.characters,
-          onChanged: (v) => onChanged(v.toUpperCase()),
+          onChanged: (v) {
+            // If user typed manually, extract just the code part
+            final code = v.contains(' - ')
+                ? v.split(' - ').first.trim()
+                : v.trim();
+            widget.onChanged(code.toUpperCase());
+          },
           onSubmitted: (_) => onFieldSubmitted(),
           decoration: InputDecoration(
-            labelText: label,
-            hintText: hint,
+            labelText: widget.label,
+            hintText: widget.hint,
             prefixIcon: const Icon(Icons.circle_outlined),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, child) {
+                if (value.text.isEmpty) return const SizedBox.shrink();
+                return IconButton(
+                  icon: const Icon(Icons.clear_rounded, size: 20),
+                  onPressed: () {
+                    controller.clear();
+                    widget.onChanged('');
+                  },
+                );
+              },
+            ),
           ),
         );
       },
@@ -48,7 +81,11 @@ class StationField extends StatelessWidget {
         return SuggestionList<StationEntry>(
           options: options,
           onSelected: onSelected,
-          itemBuilder: (s) => SuggestionRow(code: s.code, title: s.name, icon: Icons.location_on_outlined),
+          itemBuilder: (s) => SuggestionRow(
+            code: s.code,
+            title: s.name,
+            icon: Icons.location_on_outlined,
+          ),
         );
       },
     );

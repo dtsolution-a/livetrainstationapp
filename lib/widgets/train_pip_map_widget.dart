@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -217,7 +218,7 @@ class _TrainPipMapWidgetState extends State<TrainPipMapWidget> {
                       ),
                       if (_nextStation != null)
                         Text(
-                          'ETA: ${_nextStation!.actualArrival ?? _nextStation!.scheduledArrival ?? "--:--"}',
+                          'eta_n'.tr(args: [_nextStation!.actualArrival ?? _nextStation!.scheduledArrival ?? '--:--']),
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                         ),
                     ],
@@ -232,7 +233,7 @@ class _TrainPipMapWidgetState extends State<TrainPipMapWidget> {
                   if (_nextStation != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      'Next: ${_nextStation!.stationName}',
+                      'pip_next'.tr(args: [_nextStation!.stationName]),
                       style: TextStyle(fontSize: 11, color: AppTheme.mutedColor(context)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

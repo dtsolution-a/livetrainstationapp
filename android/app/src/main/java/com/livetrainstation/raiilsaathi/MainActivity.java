@@ -1,4 +1,4 @@
-package com.example.raiilsaathi;
+package com.livetrainstation.raiilsaathi;
 
 import cl.puntito.simple_pip_mode.PipCallbackHelperActivityWrapper;
 

@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 
@@ -23,6 +24,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   String? _photoPath;
   bool _saving = false;
+  bool _languageSelected = false;
 
   @override
   void dispose() {
@@ -57,20 +59,78 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     widget.onDone();
   }
 
+  Widget _buildLanguageSelector(ThemeData theme) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Spacer(),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.language_rounded, size: 80, color: theme.colorScheme.primary),
+              ),
+            ),
+            const SizedBox(height: 32),
+            Text(
+              'Choose your Language\nअपनी भाषा चुनें',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 48),
+            ElevatedButton(
+              onPressed: () {
+                context.setLocale(const Locale('en'));
+                _submit(isSkip: true);
+              },
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                backgroundColor: theme.colorScheme.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: const Text('English', style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () {
+                context.setLocale(const Locale('hi'));
+                _submit(isSkip: true);
+              },
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                backgroundColor: theme.cardColor,
+                side: BorderSide(color: theme.colorScheme.primary, width: 2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: Text('हिन्दी', style: TextStyle(fontSize: 18, color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
+            ),
+            const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = AppTheme.mutedColor(context);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: !_languageSelected ? null : AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
           TextButton(
             onPressed: _saving ? null : () => _submit(isSkip: true),
             child: Text(
-              'Skip',
+              'tut_skip'.tr(),
               style: theme.textTheme.titleMedium?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.bold,
@@ -80,7 +140,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(width: 16),
         ],
       ),
-      body: SafeArea(
+      body: !_languageSelected ? _buildLanguageSelector(theme) : SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Form(
@@ -104,14 +164,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Welcome to Rail Sathi', 
+                  'welcome_title'.tr(), 
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   )
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Your smart companion for PNR status, live train tracking and more. Tell us your name to personalize your experience.',
+                  'welcome_body'.tr(),
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
                 const SizedBox(height: 32),
@@ -149,9 +209,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                 PremiumTextField(
                   controller: _nameController,
-                  labelText: 'Full Name',
+                  labelText: 'full_name'.tr(),
                   prefixIcon: Icons.person_rounded,
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'name_required'.tr() : null,
                 ),
                 const SizedBox(height: 32),
                 
@@ -160,7 +220,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: PremiumButton(
                     onPressed: _saving ? null : () => _submit(isSkip: false),
                     isLoading: _saving,
-                    text: 'Get Started',
+                    text: 'get_started'.tr(),
                     icon: Icons.arrow_forward_rounded,
                   ),
                 ),

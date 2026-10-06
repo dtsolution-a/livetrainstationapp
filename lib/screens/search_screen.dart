@@ -1,12 +1,16 @@
+import 'station_board_screen.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../services/station_lookup_service.dart';
 import '../providers/search_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ad_placeholder.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
 import 'search_results_screen.dart';
+import 'live_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   final String? initialQuery; 
@@ -38,7 +42,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _search(BuildContext context) async {
     if (_from.isEmpty || _to.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter both Source and Destination')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('enter_source_dest'.tr())));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -56,7 +60,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Search Trains'),
+        title: Text('search_trains_title'.tr()),
         centerTitle: false,
       ),
       body: SingleChildScrollView(
@@ -84,7 +88,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   Icon(Icons.train_rounded, color: theme.colorScheme.primary),
                   const SizedBox(width: 16),
-                  Expanded(child: Text('Train No. / Train Name', style: theme.textTheme.titleMedium)),
+                  Expanded(child: Text('train_no_name'.tr(), style: theme.textTheme.titleMedium)),
                   Icon(Icons.chevron_right_rounded, color: AppTheme.mutedColor(context)),
                 ],
               ),
@@ -92,14 +96,12 @@ class _SearchScreenState extends State<SearchScreen> {
             PremiumCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               margin: const EdgeInsets.only(bottom: 24),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Station board coming soon!')));
-              },
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StationBoardScreen())),
               child: Row(
                 children: [
                   Icon(Icons.departure_board_rounded, color: theme.colorScheme.primary),
                   const SizedBox(width: 16),
-                  Expanded(child: Text('Station departure board', style: theme.textTheme.titleMedium)),
+                  Expanded(child: Text('station_board'.tr(), style: theme.textTheme.titleMedium)),
                   Icon(Icons.chevron_right_rounded, color: AppTheme.mutedColor(context)),
                 ],
               ),
@@ -139,7 +141,7 @@ class _SearchScreenState extends State<SearchScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Recent Searches', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                Text('recent_searches'.tr(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 12),

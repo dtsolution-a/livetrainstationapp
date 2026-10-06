@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.livetrainstation.raiilsaathi">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     
@@ -18,7 +18,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
     <application
-        android:label="Rail Sathi"
+        android:label="Live Train Station"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity
@@ -61,10 +61,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Sample AdMob App ID for testing -->
+        <!-- Live AdMob App ID -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="ca-app-pub-6004247106835102~4758782869"/>
 
         <!-- Flutter Local Notifications Receivers -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

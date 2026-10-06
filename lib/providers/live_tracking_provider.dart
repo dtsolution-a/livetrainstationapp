@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/live_status.dart';
@@ -52,7 +53,7 @@ class LiveTrackingProvider with ChangeNotifier {
       _gpsSpeedKmh = null;
       _gpsAccuracyMeters = null;
       await _historyService.addTrain(trainNo, _liveData!.trainName, date);
-      unawaited(_routeCacheService.save(_liveData!, date));
+      unawaited(_routeCacheService.save(_liveData!, date, lang: _apiService.currentLang));
       return _liveData;
     } on ApiException catch (e) {
       final fallback = await _tryGpsFallback(trainNo, date);
@@ -68,7 +69,7 @@ class LiveTrackingProvider with ChangeNotifier {
         _error = null;
         return fallback;
       }
-      _error = 'An error occurred. Please try again.';
+      _error = 'err_generic'.tr();
       return null;
     } finally {
       _isLoading = false;
@@ -81,7 +82,7 @@ class LiveTrackingProvider with ChangeNotifier {
   /// down, etc). Returns null if there's no cached route for this train,
   /// no location permission, or no GPS fix available.
   Future<LiveStatus?> _tryGpsFallback(String trainNo, String date) async {
-    final cachedRoute = _routeCacheService.get(trainNo, date);
+    final cachedRoute = _routeCacheService.get(trainNo, date, lang: _apiService.currentLang);
     if (cachedRoute == null) return null;
 
     final position = await _gpsTrackingService.getCurrentPosition();
@@ -105,13 +106,13 @@ class LiveTrackingProvider with ChangeNotifier {
     try {
       final info = await _apiService.getTrainInfo(trainNo);
       await _historyService.addTrain(trainNo, info.trainName, 'N/A');
-      unawaited(_routeCacheService.saveFromTrainInfo(info, DateTime.now().toIso8601String().split('T').first));
+      unawaited(_routeCacheService.saveFromTrainInfo(info, DateTime.now().toIso8601String().split('T').first, lang: _apiService.currentLang));
       return info;
     } on ApiException catch (e) {
       _error = e.message;
       return null;
     } catch (e) {
-      _error = 'An error occurred. Please try again.';
+      _error = 'err_generic'.tr();
       return null;
     } finally {
       _isLoading = false;
@@ -132,7 +133,7 @@ class LiveTrackingProvider with ChangeNotifier {
       _error = e.message;
       return null;
     } catch (e) {
-      _error = 'An error occurred. Please try again.';
+      _error = 'err_generic'.tr();
       return null;
     } finally {
       _isLoading = false;

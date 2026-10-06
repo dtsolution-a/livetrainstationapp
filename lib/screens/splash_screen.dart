@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -116,7 +117,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         child: Padding(
                           padding: const EdgeInsets.all(16.0),
                           child: Image.asset(
-                            'assets/images/logo.png',
+                            'assets/images/asw_padded.png',
                             fit: BoxFit.contain,
                           ),
                         ),
@@ -124,7 +125,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'Rail Sathi',
+                      'app_title'.tr(),
                       style: GoogleFonts.bricolageGrotesque(
                         color: textColor,
                         fontSize: 36,
@@ -134,7 +135,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Your smart travel companion',
+                      'splash_tagline'.tr(),
                       style: GoogleFonts.nunito(
                         color: textColor.withOpacity(0.8),
                         fontSize: 16,

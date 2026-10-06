@@ -1,3 +1,6 @@
+import '../services/station_lookup_service.dart';
+import 'package:easy_localization/easy_localization.dart';
+import '../utils/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,12 +17,12 @@ class SearchHistoryListScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Search History'),
+        title: Text('search_history'.tr()),
       ),
       body: Consumer<LiveTrackingProvider>(
         builder: (ctx, provider, child) {
           if (provider.trainHistory.isEmpty) {
-            return const Center(child: Text('No recent searches'));
+            return Center(child: Text('no_recent_searches'.tr()));
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),
@@ -29,15 +32,14 @@ class SearchHistoryListScreen extends StatelessWidget {
               final raw = provider.trainHistory[idx];
               final parts = raw.split('|');
               final tNo = parts.isNotEmpty ? parts[0] : raw;
-              final tName = parts.length > 1 ? parts[1] : 'Unknown Train';
+              final tName = StationLookupService.instance.trainName(tNo, parts.length > 1 ? parts[1] : 'unknown_train'.tr(), context.locale.languageCode);
               final tDate = parts.length > 2 ? parts[2] : '';
               
               String formattedDate = tDate;
               try {
                 if (tDate.contains('-')) {
                     final dt = DateTime.parse(tDate);
-                    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                    formattedDate = '${dt.day} ${months[dt.month - 1]}';
+                    formattedDate = L10n.dayMonth(dt);
                 }
               } catch (_) {}
 

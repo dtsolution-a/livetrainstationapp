@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +7,8 @@ import '../utils/time_formatter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_card.dart';
 import '../providers/live_tracking_provider.dart';
+import '../providers/search_provider.dart';
+import '../providers/search_provider.dart';
 import 'live_screen.dart';
 import 'train_info_result_screen.dart';
 
@@ -21,7 +24,29 @@ class SearchResultsScreen extends StatefulWidget {
 }
 
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
-  DateTime? _selectedDate;
+  DateTime? _selectedDate = DateTime.now();
+  final GlobalKey _upcomingTrainKey = GlobalKey();
+  int _firstUpcomingIndex = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollToUpcomingTrain();
+  }
+
+  void _scrollToUpcomingTrain() {
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      if (_upcomingTrainKey.currentContext != null) {
+        Scrollable.ensureVisible(
+          _upcomingTrainKey.currentContext!,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeInOut,
+          alignment: 0.05, // Show a bit of space above it
+        );
+      }
+    });
+  }
 
   bool _isSameDay(DateTime a, DateTime b) {
     return a.year == b.year && a.month == b.month && a.day == b.day;
@@ -41,13 +66,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         if (info != null) {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainInfoResultScreen(data: info)));
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Route details not available')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('route_not_available'.tr())));
         }
       }
     } catch (e) {
       if (context.mounted) {
         Navigator.pop(context); // close dialog
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to load route')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('failed_to_load_route'.tr())));
       }
     }
   }
@@ -57,7 +82,27 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final days = ['M', 'T', 'W', 'T', 'F', 'S', 'S']; // Assuming index 0 = Monday based on IRCTC standard
     
     if (runningDays == '1111111') {
-      return Text('Runs Daily', style: theme.textTheme.labelMedium?.copyWith(color: AppTheme.deepTeal, fontWeight: FontWeight.bold));
+      return Text('runs_daily'.tr(), style: theme.textTheme.labelMedium?.copyWith(color: AppTheme.deepTeal, fontWeight: FontWeight.bold));
+    }
+    if (RegExp(r'[A-Za-z]').hasMatch(runningDays)) {
+      
+      String displayDays = runningDays;
+      if (context.locale.languageCode == 'hi') {
+        final Map<String, String> dayMap = {
+          'MON': 'mon_short'.tr(),
+          'TUE': 'tue_short'.tr(),
+          'WED': 'wed_short'.tr(),
+          'THU': 'thu_short'.tr(),
+          'FRI': 'fri_short'.tr(),
+          'SAT': 'sat_short'.tr(),
+          'SUN': 'sun_short'.tr(),
+        };
+        dayMap.forEach((enDay, hiDay) {
+          displayDays = displayDays.replaceAll(enDay, hiDay);
+        });
+      }
+      return Text(displayDays, style: theme.textTheme.labelMedium?.copyWith(color: AppTheme.deepTeal, fontWeight: FontWeight.bold));
+
     }
     if (runningDays.length != 7) {
       return const SizedBox();
@@ -89,10 +134,32 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         ? widget.trains 
         : widget.trains.where((t) {
             if (t.runningDays == '1111111') return true;
+            if (RegExp(r'[A-Za-z]').hasMatch(t.runningDays)) {
+              final days = const ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+              final index = _selectedDate!.weekday - 1;
+              return t.runningDays.contains(days[index]);
+            }
             if (t.runningDays.length != 7) return false;
             final index = _selectedDate!.weekday - 1; // Monday = 1 in Dart, index is 0
             return t.runningDays[index] == '1';
           }).toList();
+
+    _firstUpcomingIndex = -1;
+    if (_selectedDate != null && _isSameDay(_selectedDate!, DateTime.now())) {
+      final now = DateTime.now();
+      final currentMins = now.hour * 60 + now.minute;
+      for (int i = 0; i < filteredTrains.length; i++) {
+        final t = filteredTrains[i];
+        if (t.fromTime.contains(':')) {
+          final parts = t.fromTime.split(':');
+          final trainMins = (int.tryParse(parts[0].trim()) ?? 0) * 60 + (int.tryParse(parts[1].trim()) ?? 0);
+          if (trainMins >= currentMins) {
+            _firstUpcomingIndex = i;
+            break;
+          }
+        }
+      }
+    }
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -101,7 +168,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${widget.from} → ${widget.to}', style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
-            Text('${filteredTrains.length} train${filteredTrains.length == 1 ? '' : 's'} found', style: theme.textTheme.bodyMedium?.copyWith(color: AppTheme.mutedColor(context), fontSize: 13)),
+            Text('${filteredTrains.length} ' + 'trains_found'.tr(), style: theme.textTheme.bodyMedium?.copyWith(color: AppTheme.mutedColor(context), fontSize: 13)),
           ],
         ),
       ),
@@ -125,23 +192,18 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               runSpacing: 8,
               children: [
                 ChoiceChip(
-                  label: const Text('All Dates'),
-                  selected: _selectedDate == null,
-                  onSelected: (v) => setState(() => _selectedDate = null),
-                  selectedColor: theme.colorScheme.primary,
-                  showCheckmark: false,
-                  labelStyle: TextStyle(color: _selectedDate == null ? (isDark ? AppTheme.darkBackground : Colors.white) : theme.colorScheme.onSurface, fontWeight: _selectedDate == null ? FontWeight.bold : FontWeight.normal),
-                ),
-                ChoiceChip(
-                  label: const Text('Today'),
+                  label: Text('today'.tr()),
                   selected: _selectedDate != null && _isSameDay(_selectedDate!, DateTime.now()),
-                  onSelected: (v) => setState(() => _selectedDate = DateTime.now()),
+                  onSelected: (v) {
+                    setState(() => _selectedDate = DateTime.now());
+                    _scrollToUpcomingTrain();
+                  },
                   selectedColor: theme.colorScheme.primary,
                   showCheckmark: false,
                   labelStyle: TextStyle(color: _selectedDate != null && _isSameDay(_selectedDate!, DateTime.now()) ? (isDark ? AppTheme.darkBackground : Colors.white) : theme.colorScheme.onSurface, fontWeight: _selectedDate != null && _isSameDay(_selectedDate!, DateTime.now()) ? FontWeight.bold : FontWeight.normal),
                 ),
                 ChoiceChip(
-                  label: const Text('Tomorrow'),
+                  label: Text('tomorrow'.tr()),
                   selected: _selectedDate != null && _isSameDay(_selectedDate!, DateTime.now().add(const Duration(days: 1))),
                   onSelected: (v) => setState(() => _selectedDate = DateTime.now().add(const Duration(days: 1))),
                   selectedColor: theme.colorScheme.primary,
@@ -153,7 +215,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                   label: Text(
                     _selectedDate != null && !_isSameDay(_selectedDate!, DateTime.now()) && !_isSameDay(_selectedDate!, DateTime.now().add(const Duration(days: 1))) 
                         ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}' 
-                        : 'Calendar',
+                        : 'calendar'.tr(),
                     style: TextStyle(fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
                   ),
                   onPressed: () async {
@@ -168,81 +230,141 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                     }
                   },
                 ),
+                ChoiceChip(
+                  label: Text('all_dates'.tr()),
+                  selected: _selectedDate == null,
+                  onSelected: (v) => setState(() => _selectedDate = null),
+                  selectedColor: theme.colorScheme.primary,
+                  showCheckmark: false,
+                  labelStyle: TextStyle(color: _selectedDate == null ? (isDark ? AppTheme.darkBackground : Colors.white) : theme.colorScheme.onSurface, fontWeight: _selectedDate == null ? FontWeight.bold : FontWeight.normal),
+                ),
               ],
             ),
           ),
           Expanded(
             child: filteredTrains.isEmpty
               ? _emptyState(context)
-              : ListView.builder(
+              : SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
-                  itemCount: filteredTrains.length,
-                  itemBuilder: (context, i) {
-                    final t = filteredTrains[i];
-                    final checkDate = _selectedDate ?? DateTime.now();
-                    final checkIndex = checkDate.weekday - 1; // 0 = Mon
-                    final runsOnSelectedDate = t.runningDays.length == 7 && t.runningDays[checkIndex] == '1';
+                  child: Column(
+                    children: List.generate(filteredTrains.length, (i) {
+                      final t = filteredTrains[i];
+                      final checkDate = _selectedDate ?? DateTime.now();
+                      final checkIndex = checkDate.weekday - 1; // 0 = Mon
+                      
+                      bool runsOnSelectedDate = false;
+                      if (t.runningDays == '1111111') {
+                        runsOnSelectedDate = true;
+                      } else if (RegExp(r'[A-Za-z]').hasMatch(t.runningDays)) {
+                        final days = const ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+                        runsOnSelectedDate = t.runningDays.contains(days[checkIndex]);
+                      } else if (t.runningDays.length == 7) {
+                        runsOnSelectedDate = t.runningDays[checkIndex] == '1';
+                      }
 
-                    final bool stationMismatch = t.fromStationCode != widget.from || t.toStationCode != widget.to;
+                      bool hasDeparted = false;
+                      if (runsOnSelectedDate && _selectedDate != null && _isSameDay(_selectedDate!, DateTime.now())) {
+                        final now = DateTime.now();
+                        final currentMins = now.hour * 60 + now.minute;
+                        if (t.fromTime.contains(':')) {
+                          final parts = t.fromTime.split(':');
+                          final trainMins = (int.tryParse(parts[0].trim()) ?? 0) * 60 + (int.tryParse(parts[1].trim()) ?? 0);
+                          final actualMins = trainMins + t.liveDelayMinutes;
+                          if (actualMins < currentMins) {
+                            hasDeparted = true;
+                          }
+                        }
+                      }
 
-                    return PremiumCard(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (stationMismatch)
-                            Container(
-                              width: double.infinity,
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.tertiary.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: theme.colorScheme.tertiary.withValues(alpha: 0.3)),
+                      final bool stationMismatch = t.fromStationCode != widget.from || t.toStationCode != widget.to;
+
+                      return PremiumCard(
+                        key: i == _firstUpcomingIndex ? _upcomingTrainKey : null,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(16),
+                        onTap: () {
+                          if (runsOnSelectedDate) {
+                            Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => LiveScreen(
+                                initialMode: 'train', 
+                                initialQuery: t.trainNumber,
+                                boardStationCode: t.fromStationCode,
+                                destStationCode: t.toStationCode,
                               ),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.info_outline, size: 16, color: theme.colorScheme.tertiary),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Note: This train runs from ${t.fromStationCode} to ${t.toStationCode}',
-                                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.tertiary, fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                          Row(
-                            children: [
+                            ));
+                          } else {
+                            _viewRoute(context, t.trainNumber);
+                          }
+                        },
+                        child: Opacity(
+                          opacity: hasDeparted ? 0.55 : 1.0,
+                          child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (stationMismatch)
                               Container(
-                                padding: const EdgeInsets.all(8),
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.tertiary.withValues(alpha: 0.2),
-                                  shape: BoxShape.circle,
+                                  color: theme.colorScheme.tertiary.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: theme.colorScheme.tertiary.withValues(alpha: 0.3)),
                                 ),
-                                child: Icon(Icons.train_rounded, color: theme.colorScheme.primary, size: 20),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
                                   children: [
-                                    Text(
-                                      '${t.trainNumber} - ${t.trainName}',
-                                      style: theme.textTheme.titleMedium,
+                                    Icon(Icons.info_outline, size: 16, color: theme.colorScheme.tertiary),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'note_train_runs'.tr(args: [t.fromStationCode, t.toStationCode]),
+                                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.tertiary, fontWeight: FontWeight.bold),
+                                      ),
                                     ),
-                                    if (!runsOnSelectedDate) ...[
-                                      const SizedBox(height: 2),
-                                      Text('Not running on selected date', style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.statusCancelled)),
-                                    ],
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
+
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.tertiary.withValues(alpha: 0.2),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(Icons.train_rounded, color: theme.colorScheme.primary, size: 20),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${t.trainNumber} - ${t.trainName}',
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                      if (!runsOnSelectedDate) ...[
+                                        const SizedBox(height: 2),
+                                        Text('not_running_on_date'.tr(), style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.statusCancelled)),
+                                      ],
+                                      if (hasDeparted) ...[
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: theme.colorScheme.error.withValues(alpha: 0.1),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.3)),
+                                          ),
+                                          child: Text('departed'.tr(), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.error, fontWeight: FontWeight.bold, fontSize: 10)),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           const SizedBox(height: 20),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -278,7 +400,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             children: [
                               _buildRunningDays(context, t.runningDays),
                               if (t.distance.isNotEmpty)
-                                Text('${t.distance} km', style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.mutedColor(context))),
+                                Text('distance_km'.tr(args: [t.distance]), style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.mutedColor(context))),
                             ],
                           ),
                           
@@ -297,7 +419,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     padding: const EdgeInsets.symmetric(vertical: 12),
                                   ),
-                                  child: const Text('View Route', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  child: Text('view_route'.tr(), style: TextStyle(fontWeight: FontWeight.bold)),
                                 ),
                               ),
                               if (runsOnSelectedDate) ...[
@@ -321,7 +443,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                       padding: const EdgeInsets.symmetric(vertical: 12),
                                       elevation: 0,
                                     ),
-                                    child: const Text('View Live', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    child: Text('view_live'.tr(), style: TextStyle(fontWeight: FontWeight.bold)),
                                   ),
                                 ),
                               ]
@@ -330,9 +452,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
                         ],
                       ),
+                      ),
                     );
-                  },
+                  }),
                 ),
+              ),
           ),
         ],
       ),
@@ -356,10 +480,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             child: Icon(Icons.search_off_rounded, size: 64, color: muted),
           ),
           const SizedBox(height: 24),
-          Text('No trains found', style: theme.textTheme.titleLarge),
+          Text('no_trains_found'.tr(), style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(
-            _selectedDate == null ? 'Try searching for different stations.' : 'No trains running on selected date.',
+            _selectedDate == null ? 'try_other_stations'.tr() : 'no_trains_on_date'.tr(),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),

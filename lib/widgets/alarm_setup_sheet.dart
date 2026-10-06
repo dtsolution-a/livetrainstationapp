@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -30,7 +31,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
   bool _useMinutes = false;
   int _selectedMinutes = 15;
 
-  static const _distanceOptions = [30.0, 20.0, 10.0, 5.0, 2.0, 0.0];
+  static const _distanceOptions = [30.0, 20.0, 10.0, 5.0, 2.0];
   static const _minuteOptions = [30, 20, 15, 10, 5];
 
   bool? _locationGranted; // null = still checking
@@ -111,14 +112,11 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
       final replace = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Replace existing alarm?'),
-          content: Text(
-            'You already have an alarm set for train ${alarmProvider.trainNo}. '
-            'Setting this one will cancel it.',
-          ),
+          title: Text('replace_alarm_title'.tr()),
+          content: Text('replace_alarm_body'.tr(args: ['${alarmProvider.trainNo}'])),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Replace')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('replace'.tr())),
           ],
         ),
       );
@@ -159,8 +157,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
   }
 
   Widget _buildArmedView(ThemeData theme) {
-    final label = _selectedDistance == 0.0 ? 'on arrival' : '${_selectedDistance.toStringAsFixed(1)} km before';
-    return Column(
+        return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -170,10 +167,13 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
           child: const Icon(Icons.check_rounded, color: Colors.white, size: 32),
         ),
         const SizedBox(height: 16),
-        Text('Alarm Armed', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+        Text('alarm_armed'.tr(), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Text(
-          "We'll alert you $label ${_selectedStation?.stationName}",
+          'alarm_alert_before'.tr(namedArgs: {
+            'km': _selectedDistance.toStringAsFixed(1),
+            'station': _selectedStation?.stationName ?? '',
+          }),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium,
         ),
@@ -183,7 +183,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
             Expanded(
               child: OutlinedButton(
                 onPressed: () => setState(() => _armed = false),
-                child: const Text('Edit'),
+                child: Text('edit'.tr()),
               ),
             ),
             const SizedBox(width: 12),
@@ -191,7 +191,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
               child: ElevatedButton(
                 onPressed: () => Navigator.pop(context),
                 style: ElevatedButton.styleFrom(backgroundColor: theme.colorScheme.primary),
-                child: const Text('Done', style: TextStyle(color: Colors.white)),
+                child: Text('done'.tr(), style: const TextStyle(color: Colors.white)),
               ),
             ),
           ],
@@ -209,7 +209,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Set Destination Alarm', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            Text('set_dest_alarm'.tr(), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
             IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ],
         ),
@@ -218,8 +218,8 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
           const SizedBox(height: 12),
           _PermissionCard(
             icon: Icons.location_on_rounded,
-            text: 'Location permission is required so we can track your train, including when there\'s no signal.',
-            actionLabel: 'Grant Access',
+            text: 'perm_location_msg'.tr(),
+            actionLabel: 'grant_access'.tr(),
             onAction: _requestLocation,
           ),
         ],
@@ -227,15 +227,15 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
           const SizedBox(height: 12),
           _PermissionCard(
             icon: Icons.battery_charging_full_rounded,
-            text: 'For a reliable alarm, allow RailSathi to run in the background without battery restrictions.',
-            actionLabel: 'Enable',
+            text: 'perm_battery_msg'.tr(),
+            actionLabel: 'enable'.tr(),
             onAction: _requestBatteryExemption,
             onDismiss: () => setState(() => _batteryPromptDismissed = true),
           ),
         ],
 
         const SizedBox(height: 16),
-        Text('Select Destination Station', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        Text('select_dest_station'.tr(), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -247,7 +247,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
             child: DropdownButton<RouteStation>(
               isExpanded: true,
               value: _selectedStation,
-              hint: const Text('Select Station'),
+              hint: Text('select_station'.tr()),
               items: widget.liveStatus.route.where((s) => s.isHalt && s.sequence >= widget.liveStatus.currentLocation.sequence).map((station) {
                 return DropdownMenuItem<RouteStation>(
                   value: station,
@@ -263,7 +263,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Alert Me Before', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text('alert_me_before'.tr(), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             if (avgKmPerMinute != null)
               ToggleButtons(
                 borderRadius: BorderRadius.circular(8),
@@ -273,7 +273,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
                   _useMinutes = index == 1;
                   _selectedDistance = _useMinutes ? _selectedMinutes * avgKmPerMinute : _selectedDistance;
                 }),
-                children: const [Text('km'), Text('min')],
+                children: [Text('km'.tr()), Text('unit_min'.tr())],
               ),
           ],
         ),
@@ -285,7 +285,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
               ? _minuteOptions.map((mins) {
                   final isSelected = _selectedMinutes == mins;
                   return ChoiceChip(
-                    label: Text('$mins min'),
+                    label: Text('mins_n'.tr(args: ['$mins'])),
                     selected: isSelected,
                     onSelected: (val) {
                       if (val) {
@@ -304,7 +304,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
                 }).toList()
               : _distanceOptions.map((dist) {
                   final isSelected = !_useMinutes && _selectedDistance == dist;
-                  final label = dist == 0.0 ? 'On Arrival' : '${dist.toInt()} km';
+                  final label = 'distance_km'.tr(args: ['${dist.toInt()}']);
                   return ChoiceChip(
                     label: Text(label),
                     selected: isSelected,
@@ -322,7 +322,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
         if (_useMinutes && avgKmPerMinute != null) ...[
           const SizedBox(height: 8),
           Text(
-            '≈ ${_selectedDistance.toStringAsFixed(1)} km before, based on the scheduled pace',
+            'approx_km_before'.tr(args: [_selectedDistance.toStringAsFixed(1)]),
             style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
           ),
         ],
@@ -342,7 +342,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
                     height: 20, width: 20,
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   )
-                : const Text('Start Smart Alarm', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                : Text('start_smart_alarm'.tr(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
           ),
         ),
       ],
@@ -398,7 +398,7 @@ class _PermissionCard extends StatelessWidget {
                       TextButton(
                         style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
                         onPressed: onDismiss,
-                        child: const Text('Not now'),
+                        child: Text('not_now'.tr()),
                       ),
                     ],
                   ],

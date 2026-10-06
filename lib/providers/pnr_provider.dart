@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../models/pnr_status.dart';
 import '../services/api_service.dart';
@@ -20,7 +21,7 @@ class PnrProvider with ChangeNotifier {
 
   Future<PnrStatus?> checkPnr(String pnr) async {
     if (pnr.length != 10) {
-      _error = 'PNR must be 10 digits';
+      _error = 'err_pnr_digits'.tr();
       notifyListeners();
       return null;
     }
@@ -34,10 +35,10 @@ class PnrProvider with ChangeNotifier {
       await _historyService.addPnr(pnr);
       return _pnrData;
     } on ApiException catch (e) {
-      _error = e.message;
+      _error = 'err_pnr_correct'.tr();
       return null;
     } catch (e) {
-      _error = 'An error occurred. Please try again.';
+      _error = 'err_pnr_correct'.tr();
       return null;
     } finally {
       _isLoading = false;

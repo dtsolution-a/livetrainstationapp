@@ -37,7 +37,22 @@ class AppTheme {
   static Color mutedColor(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? darkTextMuted : lightTextMuted;
 
-  static TextTheme _buildTextTheme(Color textColor, Color mutedColor) {
+  static TextTheme _buildTextTheme(Color textColor, Color mutedColor, bool isHindi) {
+    if (isHindi) {
+      return TextTheme(
+        displayLarge: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.bold, fontSize: 32, letterSpacing: -1),
+        displayMedium: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.bold, fontSize: 28, letterSpacing: -0.5),
+        displaySmall: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.bold, fontSize: 24),
+        headlineMedium: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.w700, fontSize: 20),
+        headlineSmall: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.w600, fontSize: 18),
+        titleLarge: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.w600, fontSize: 16),
+        titleMedium: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.w600, fontSize: 14),
+        bodyLarge: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.normal, fontSize: 16),
+        bodyMedium: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.normal, fontSize: 14),
+        bodySmall: GoogleFonts.poppins(color: mutedColor, fontWeight: FontWeight.normal, fontSize: 12),
+        labelLarge: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.w700, fontSize: 14),
+      );
+    }
     return TextTheme(
       displayLarge: GoogleFonts.bricolageGrotesque(color: textColor, fontWeight: FontWeight.bold, fontSize: 32, letterSpacing: -1),
       displayMedium: GoogleFonts.bricolageGrotesque(color: textColor, fontWeight: FontWeight.bold, fontSize: 28, letterSpacing: -0.5),
@@ -53,7 +68,8 @@ class AppTheme {
     );
   }
 
-  static ThemeData get lightTheme {
+  static ThemeData getLightTheme([String localeCode = 'en']) {
+    final isHindi = localeCode == 'hi';
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -69,20 +85,22 @@ class AppTheme {
         onSurface: lightText,
         error: statusCancelled,
       ),
-      textTheme: _buildTextTheme(lightText, lightTextMuted),
+      textTheme: _buildTextTheme(lightText, lightTextMuted, isHindi),
       appBarTheme: AppBarTheme(
         backgroundColor: lightBackground,
         foregroundColor: lightText,
         elevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: deepTeal),
-        titleTextStyle: GoogleFonts.bricolageGrotesque(color: lightText, fontSize: 20, fontWeight: FontWeight.w700),
+        titleTextStyle: isHindi 
+          ? GoogleFonts.poppins(color: lightText, fontSize: 20, fontWeight: FontWeight.w700)
+          : GoogleFonts.bricolageGrotesque(color: lightText, fontSize: 20, fontWeight: FontWeight.w700),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: lightSurface,
         indicatorColor: mint.withValues(alpha: 0.5),
         labelTextStyle: WidgetStateProperty.all(
-          GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
+          isHindi ? GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700) : GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -92,7 +110,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
+          textStyle: isHindi ? GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16) : GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -115,7 +133,8 @@ class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData getDarkTheme([String localeCode = 'en']) {
+    final isHindi = localeCode == 'hi';
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -131,20 +150,22 @@ class AppTheme {
         onSurface: darkText,
         error: statusCancelled,
       ),
-      textTheme: _buildTextTheme(darkText, darkTextMuted),
+      textTheme: _buildTextTheme(darkText, darkTextMuted, isHindi),
       appBarTheme: AppBarTheme(
         backgroundColor: darkBackground,
         foregroundColor: darkText,
         elevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: mint),
-        titleTextStyle: GoogleFonts.bricolageGrotesque(color: darkText, fontSize: 20, fontWeight: FontWeight.w700),
+        titleTextStyle: isHindi 
+          ? GoogleFonts.poppins(color: darkText, fontSize: 20, fontWeight: FontWeight.w700)
+          : GoogleFonts.bricolageGrotesque(color: darkText, fontSize: 20, fontWeight: FontWeight.w700),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: darkSurface,
         indicatorColor: deepTeal.withValues(alpha: 0.5),
         labelTextStyle: WidgetStateProperty.all(
-          GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
+          isHindi ? GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700) : GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -154,7 +175,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
+          textStyle: isHindi ? GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16) : GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

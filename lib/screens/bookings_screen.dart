@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -33,7 +34,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Future<void> _checkPnr(BuildContext context, String pnr) async {
     if (pnr.isEmpty || pnr.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid 10-digit PNR number')),
+        SnackBar(content: Text('pnr_invalid_snack'.tr())),
       );
       return;
     }
@@ -54,7 +55,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('PNR Status'),
+        title: Text('pnr_status'.tr()),
         centerTitle: false,
         actions: [
           IconButton(icon: const Icon(Icons.history_rounded), onPressed: () => _showHistorySheet(context)),
@@ -74,8 +75,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     controller: _pnrController,
                     keyboardType: TextInputType.number,
                     maxLength: 10,
-                    labelText: 'Enter PNR Number',
-                    hintText: '10-digit PNR',
+                    labelText: 'enter_pnr_number'.tr(),
+                    hintText: 'ten_digit_pnr'.tr(),
                     prefixIcon: Icons.confirmation_number_rounded,
                   ),
                   const SizedBox(height: 24),
@@ -86,7 +87,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         return PremiumButton(
                           onPressed: () => _checkPnr(context, _pnrController.text),
                           isLoading: provider.isLoading,
-                          text: 'Check Status',
+                          text: 'check_status'.tr(),
                           icon: Icons.search_rounded,
                         );
                       },
@@ -134,10 +135,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Recent Searches', style: theme.textTheme.headlineMedium),
+                    Text('recent_searches'.tr(), style: theme.textTheme.headlineMedium),
                     const SizedBox(height: 16),
                     if (history.isEmpty)
-                      Expanded(child: Center(child: Text('No recent searches', style: theme.textTheme.bodyMedium?.copyWith(color: AppTheme.mutedColor(context)))))
+                      Expanded(child: Center(child: Text('no_recent_searches'.tr(), style: theme.textTheme.bodyMedium?.copyWith(color: AppTheme.mutedColor(context)))))
                     else
                       Expanded(
                         child: ListView.separated(

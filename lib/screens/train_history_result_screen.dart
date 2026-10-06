@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../models/train_history.dart';
@@ -78,11 +79,11 @@ class TrainHistoryResultScreen extends StatelessWidget {
                       platform: s.platform,
                       arrivalScheduled: s.arrival.scheduled,
                       arrivalActual: s.arrival.actual,
-                      arrivalDelayLabel: s.arrival.delay > 0 ? '+${s.arrival.delay}m' : 'On Time',
+                      arrivalDelayLabel: s.arrival.delay > 0 ? 'delay_plus_m'.tr(args: ['${s.arrival.delay}']) : 'on_time'.tr(),
                       arrivalDelayed: s.arrival.delay > 0,
                       departureScheduled: s.departure.scheduled,
                       departureActual: s.departure.actual,
-                      departureDelayLabel: s.departure.delay > 0 ? '+${s.departure.delay}m' : 'On Time',
+                      departureDelayLabel: s.departure.delay > 0 ? 'delay_plus_m'.tr(args: ['${s.departure.delay}']) : 'on_time'.tr(),
                       departureDelayed: s.departure.delay > 0,
                     );
                   }).toList(),

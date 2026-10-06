@@ -1,3 +1,4 @@
+﻿import 'train_exception.dart';
 class TrainSearchResult {
   final String trainNumber;
   final String trainName;
@@ -11,6 +12,8 @@ class TrainSearchResult {
   final String runningDays;
   final String distance;
   final int halts;
+  final int liveDelayMinutes;
+  final TrainException? exception;
 
   TrainSearchResult({
     required this.trainNumber,
@@ -25,6 +28,8 @@ class TrainSearchResult {
     required this.runningDays,
     required this.distance,
     required this.halts,
+    this.liveDelayMinutes = 0,
+    this.exception,
   });
 
   factory TrainSearchResult.fromJson(Map<String, dynamic> json) {
@@ -44,3 +49,4 @@ class TrainSearchResult {
     );
   }
 }
+

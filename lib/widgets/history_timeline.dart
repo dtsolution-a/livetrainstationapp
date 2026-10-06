@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -161,7 +162,7 @@ class _TimelineRow extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: border.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(6)),
-                            child: Text('PF ${entry.platform}', style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.w600)),
+                            child: Text('pf_n'.tr(args: ['${entry.platform}']), style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.w600)),
                           ),
                       ],
                     ),
@@ -169,10 +170,10 @@ class _TimelineRow extends StatelessWidget {
                     Row(
                       children: [
                         if (entry.arrivalScheduled != null) ...[
-                          Expanded(child: _timeCol(context, 'Arr', entry.arrivalScheduled!, entry.arrivalActual, entry.arrivalDelayLabel, entry.arrivalDelayed)),
+                          Expanded(child: _timeCol(context, 'arr_short'.tr(), entry.arrivalScheduled!, entry.arrivalActual, entry.arrivalDelayLabel, entry.arrivalDelayed)),
                         ],
                         if (entry.departureScheduled != null) ...[
-                          Expanded(child: _timeCol(context, 'Dep', entry.departureScheduled!, entry.departureActual, entry.departureDelayLabel, entry.departureDelayed)),
+                          Expanded(child: _timeCol(context, 'dep_short'.tr(), entry.departureScheduled!, entry.departureActual, entry.departureDelayLabel, entry.departureDelayed)),
                         ],
                       ],
                     ),

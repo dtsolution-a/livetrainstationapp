@@ -1,3 +1,4 @@
+import 'l10n.dart';
 class TimeFormatter {
   /// Converts a 24-hour time string (e.g., "16:25") or an ISO string to a 12-hour AM/PM string (e.g., "4:25 PM").
   static String format12Hour(String timeStr) {
@@ -9,8 +10,7 @@ class TimeFormatter {
         final dt = DateTime.parse(timeStr).toLocal();
         final h = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
         final m = dt.minute.toString().padLeft(2, '0');
-        final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-        return '$h:$m $ampm';
+        return '$h:$m ${L10n.amPm(dt.hour)}';
       }
 
       // Fallback for "HH:mm" format
@@ -19,7 +19,7 @@ class TimeFormatter {
         int hour = int.parse(parts[0].trim());
         final String minute = parts[1].trim();
         
-        final String amPm = hour >= 12 ? 'PM' : 'AM';
+        final String amPm = L10n.amPm(hour);
         
         hour = hour % 12;
         if (hour == 0) hour = 12; // Midnight (0) or Noon (12) becomes 12

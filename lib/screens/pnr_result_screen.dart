@@ -1,8 +1,12 @@
+import 'package:easy_localization/easy_localization.dart';
+import '../utils/l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../models/pnr_status.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_card.dart';
+import '../widgets/premium_button.dart';
+import 'live_screen.dart';
 
 class PnrResultScreen extends StatelessWidget {
   final PnrStatus data;
@@ -52,7 +56,7 @@ class PnrResultScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'PNR ${data.pnr}',
+                          'pnr_n'.tr(args: [data.pnr]),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppTheme.mutedColor(context),
                           ),
@@ -77,8 +81,8 @@ class PnrResultScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(child: Text('Journey Details', style: theme.textTheme.titleLarge)),
-                          if (data.chartStatus.isNotEmpty) _chip(data.chartStatus, theme.colorScheme.primary),
+                          Expanded(child: Text('journey_details'.tr(), style: theme.textTheme.titleLarge)),
+                          if (data.chartStatus.isNotEmpty) _chip(L10n.chartStatus(data.chartStatus), theme.colorScheme.primary),
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -118,13 +122,13 @@ class PnrResultScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Class: ${journey.travelClass}  ·  Quota: ${journey.quota}', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
-                          Text('${journey.distance} km', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+                          Text('class_quota_line'.tr(args: [journey.travelClass, journey.quota]), style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+                          Text(L10n.km(journey.distance, digits: 0), style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
                         ],
                       ),
                       if (journey.boardingPoint.name.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        Text('Boarding: ${journey.boardingPoint.name}', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+                        Text('boarding_line'.tr(args: [journey.boardingPoint.name]), style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
                       ],
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -133,19 +137,31 @@ class PnrResultScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Booking Fare', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+                          Text('booking_fare'.tr(), style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
                           Text('₹${data.booking.fare}', style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       if (data.booking.bookingDate.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text('Booked on ${data.booking.bookingDate}', style: theme.textTheme.labelMedium?.copyWith(color: muted)),
+                        Text('booked_on'.tr(args: [data.booking.bookingDate]), style: theme.textTheme.labelMedium?.copyWith(color: muted)),
+                      ],
+                      if (L10n.isChartPrepared(data.chartStatus) && _isTrainRunning(journey.dateOfJourney)) ...[
+                        const SizedBox(height: 16),
+                        PremiumButton(
+                          onPressed: () {
+                            Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => LiveScreen(initialMode: 'train', initialQuery: data.trainNumber),
+                            ));
+                          },
+                          text: 'live_track_train'.tr(),
+                          icon: Icons.online_prediction_rounded,
+                        ),
                       ],
                     ],
                   ),
                 ),
                 const SizedBox(height: 32),
-                Text('Passenger Status', style: theme.textTheme.headlineSmall),
+                Text('passenger_status'.tr(), style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 16),
                 ...data.passengers.map((p) => _passengerCard(context, p, muted, theme)),
               ]),
@@ -162,6 +178,22 @@ class PnrResultScreen extends StatelessWidget {
       decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
       child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
     );
+  }
+
+
+  bool _isTrainRunning(String doj) {
+    if (doj.isEmpty) return false;
+    try {
+      final parts = doj.split('-');
+      if (parts.length == 3) {
+        final date = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+        final now = DateTime.now();
+        final nowMidnight = DateTime(now.year, now.month, now.day);
+        final diff = nowMidnight.difference(date).inDays;
+        return diff >= 0 && diff <= 3; // Train running if today is DOJ or up to 3 days after
+      }
+    } catch (_) {}
+    return true; // Fallback
   }
 
   Widget _passengerCard(BuildContext context, PnrPassenger p, Color muted, ThemeData theme) {
@@ -182,13 +214,13 @@ class PnrResultScreen extends StatelessWidget {
             children: [
               Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
               const SizedBox(width: 12),
-              Text('Passenger ${p.serialNumber}', style: theme.textTheme.titleMedium),
+              Text('passenger_n'.tr(args: [p.serialNumber]), style: theme.textTheme.titleMedium),
             ],
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              _chip(p.current.status, color),
+              _chip(L10n.pnrStatus(p.current.status, hindi: context.locale.languageCode == 'hi'), color),
               if (p.current.details.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

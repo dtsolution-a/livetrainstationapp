@@ -21,7 +21,7 @@ import 'dart:io' show Platform;
 Future<LiveStatus?> _resolveLiveStatus(
     String trainNo, String trainDate, SharedPreferences prefs) async {
   try {
-    final api = ApiService();
+    final api = ApiService()..currentLang = prefs.getString('app_lang') ?? 'en';
     return await api.trackTrain(trainNo, trainDate);
   } catch (_) {
     final cachedRouteRaw = prefs.getString('alarm_route_cache');
@@ -49,6 +49,35 @@ Duration _smartPollingInterval(double remainingKm) {
   if (remainingKm > 10) return const Duration(seconds: 60);
   if (remainingKm > 5)  return const Duration(seconds: 30);
   return const Duration(seconds: 15); // <= 5km (or 10km basically) — maximum accuracy
+}
+
+/// Text for notifications posted from the alarm's background isolate. That
+/// isolate has no BuildContext or EasyLocalization, so it picks the language
+/// the UI last saved to SharedPreferences ('app_lang') and uses this table.
+class BgStrings {
+  const BgStrings(this.lang);
+  final String lang;
+  bool get _hi => lang == 'hi';
+
+  String get title => _hi ? 'स्मार्ट मंज़िल अलार्म' : 'Smart Destination Alarm';
+  String get titleGps =>
+      _hi ? 'स्मार्ट मंज़िल अलार्म (GPS · ऑफ़लाइन)' : 'Smart Destination Alarm (GPS · offline)';
+  String get noData => _hi
+      ? 'ट्रैकिंग रुकी है (नेटवर्क और GPS दोनों नहीं मिले)। दोबारा कोशिश जारी है...'
+      : 'Tracking paused (no network and no GPS fix). Retrying...';
+  String get error =>
+      _hi ? 'ट्रैकिंग रुकी है (त्रुटि)। दोबारा कोशिश होगी...' : 'Tracking paused (error). Will retry...';
+  String get gpsTag => _hi ? ' (GPS अनुमान)' : ' (GPS estimate)';
+  String get stopAction => _hi ? 'अलार्म बंद करें' : 'Stop Alarm';
+  String get fireTitle => _hi ? 'मंज़िल पास आ रही है! 🚨' : 'Destination Approaching! 🚨';
+
+  String progress(String trainNo, String dest, double km, bool gps) => _hi
+      ? 'ट्रेन $trainNo → $dest: ${km.toStringAsFixed(1)} किमी बाकी${gps ? gpsTag : ''}'
+      : 'Train $trainNo → $dest: ${km.toStringAsFixed(1)} km remaining${gps ? gpsTag : ''}';
+
+  String fireBody(String station, double km, bool gps) => _hi
+      ? 'आपका स्टेशन $station सिर्फ़ ${km.toStringAsFixed(1)} किमी दूर है!${gps ? gpsTag : ''}'
+      : 'Your stop $station is only ${km.toStringAsFixed(1)} km away!${gps ? gpsTag : ''}';
 }
 
 /// Background service isolate entry point.
@@ -99,12 +128,15 @@ void onStart(ServiceInstance service) async {
     });
   }
 
+  var bg = const BgStrings('en');
+
   runPollingCycle = () async {
     if (service is! AndroidServiceInstance) return;
     if (!await service.isForegroundService()) return;
 
     try {
       final prefs = await SharedPreferences.getInstance();
+      bg = BgStrings(prefs.getString('app_lang') ?? 'en');
       final trainNo = prefs.getString('alarm_train_no');
       final trainDate = prefs.getString('alarm_train_date');
       final destCode = prefs.getString('alarm_dest_code');
@@ -134,8 +166,8 @@ void onStart(ServiceInstance service) async {
         // No data — show "retrying" notification and keep the same interval.
         await notificationsPlugin.show(
           id: 888,
-          title: 'Smart Destination Alarm',
-          body: 'Tracking paused (no network and no GPS fix). Retrying...',
+          title: bg.title,
+          body: bg.noData,
           notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               'destination_alarm_channel',
@@ -173,12 +205,8 @@ void onStart(ServiceInstance service) async {
         // Update persistent foreground notification.
         await notificationsPlugin.show(
           id: 888,
-          title: isGpsEstimate
-              ? 'Smart Destination Alarm (GPS · offline)'
-              : 'Smart Destination Alarm',
-          body: 'Train $trainNo → $destCode: '
-              '${remainingKm.toStringAsFixed(1)} km remaining'
-              '${isGpsEstimate ? ' (GPS estimate)' : ''}',
+          title: isGpsEstimate ? bg.titleGps : bg.title,
+          body: bg.progress(trainNo, destStation.stationName, remainingKm, isGpsEstimate),
           notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               'destination_alarm_channel',
@@ -213,6 +241,7 @@ void onStart(ServiceInstance service) async {
               trainNo: trainNo,
               date: trainDate ?? '',
               destCode: destCode,
+              strings: bg,
             );
             // Clear alarm state directly in prefs (safe from background isolate).
             await _clearAlarmPrefs(prefs);
@@ -240,8 +269,8 @@ void onStart(ServiceInstance service) async {
     } catch (e) {
       await notificationsPlugin.show(
         id: 888,
-        title: 'Smart Destination Alarm',
-        body: 'Tracking paused (error). Will retry...',
+        title: bg.title,
+        body: bg.error,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'destination_alarm_channel',
@@ -283,8 +312,9 @@ Future<void> triggerFullScreenAlarm(
   required String trainNo,
   required String date,
   required String destCode,
+  BgStrings strings = const BgStrings('en'),
 }) async {
-  const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+  final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
     'full_screen_alarm_channel',
     'Full Screen Alarms',
     channelDescription: 'Used for critical destination alarms',
@@ -296,7 +326,7 @@ Future<void> triggerFullScreenAlarm(
     actions: <AndroidNotificationAction>[
       AndroidNotificationAction(
         'stop_alarm',
-        'Stop Alarm',
+        strings.stopAction,
         cancelNotification: true,
         showsUserInterface: false,
       ),
@@ -305,10 +335,9 @@ Future<void> triggerFullScreenAlarm(
 
   await plugin.show(
     id: 999,
-    title: 'Destination Approaching! 🚨',
-    body: 'Your stop $stationName is only ${distance.toStringAsFixed(1)} km away!'
-        '${isGpsEstimate ? ' (GPS estimate)' : ''}',
-    notificationDetails: const NotificationDetails(android: androidDetails),
+    title: strings.fireTitle,
+    body: strings.fireBody(stationName, distance, isGpsEstimate),
+    notificationDetails: NotificationDetails(android: androidDetails),
     payload: 'ALARM_${json.encode({
       'station': stationName,
       'distance': distance,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeProvider with ChangeNotifier {
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.light;
   
   ThemeMode get themeMode => _themeMode;
 
@@ -12,7 +12,7 @@ class ThemeProvider with ChangeNotifier {
 
   void _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    final modeString = prefs.getString('themeMode') ?? 'system';
+    final modeString = prefs.getString('themeMode') ?? 'light';
     switch (modeString) {
       case 'light':
         _themeMode = ThemeMode.light;
@@ -20,8 +20,11 @@ class ThemeProvider with ChangeNotifier {
       case 'dark':
         _themeMode = ThemeMode.dark;
         break;
-      default:
+      case 'system':
         _themeMode = ThemeMode.system;
+        break;
+      default:
+        _themeMode = ThemeMode.light;
     }
     notifyListeners();
   }
