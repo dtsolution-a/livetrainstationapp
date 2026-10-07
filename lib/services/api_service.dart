@@ -11,6 +11,7 @@ import '../models/availability.dart';
 import '../models/fare.dart';
 import '../models/station_board.dart';
 import '../models/train_exception.dart';
+import 'station_lookup_service.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -86,7 +87,11 @@ class ApiService {
   }
 
   Future<LiveStatus> trackTrain(String trainNo, String date) async {
-    final url = 'https://api.railradar.in/v1/trains/$trainNo/live${date.isNotEmpty ? '?date=$date' : ''}';
+    final query = [
+      if (date.isNotEmpty) 'date=$date',
+      'lang=$currentLang',
+    ].join('&');
+    final url = 'https://api.railradar.in/v1/trains/$trainNo/live?$query';
     
     late final http.Response response;
     try {
@@ -112,7 +117,23 @@ class ApiService {
       throw ApiException(message, statusCode: response.statusCode);
     }
 
-    return LiveStatus.fromJson(body['data'] as Map<String, dynamic>);
+    final status = LiveStatus.fromJson(body['data'] as Map<String, dynamic>);
+    return _localizeDiversion(status);
+  }
+
+  /// The API translates train/route names for `lang=hi` but leaves the names
+  /// inside the diversion details in English, so swap them from the bundled
+  /// Hindi station table.
+  Future<LiveStatus> _localizeDiversion(LiveStatus status) async {
+    final d = status.diversion;
+    if (d == null || currentLang != 'hi') return status;
+    try {
+      final codes = {d.fromCode, d.toCode, ...d.skipped.map((s) => s.code)};
+      final names = await StationLookupService.instance.stationNames(codes, currentLang);
+      return status.copyWith(diversion: d.withNames(names));
+    } catch (_) {
+      return status;
+    }
   }
 
   Future<TrainHistory> getTrainHistory(String trainNo, String date) async {
@@ -122,7 +143,12 @@ class ApiService {
 
   Future<List<TrainSearchResult>> searchTrainBetweenStations(String from, String to) async {
     final body = await _get('/search?from=$from&to=$to');
-    final data = body['data'] as List<dynamic>? ?? [];
+    // Older proxy builds returned a bare list; current ones wrap it as
+    // {from, to, trains: [...]}.
+    final raw = body['data'];
+    final data = raw is List<dynamic>
+        ? raw
+        : (raw is Map<String, dynamic> ? raw['trains'] as List<dynamic>? ?? const [] : const []);
     return data.map((t) => TrainSearchResult.fromJson(t as Map<String, dynamic>)).toList();
   }
 

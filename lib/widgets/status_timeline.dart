@@ -107,7 +107,11 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
     if (route.isEmpty) return const SizedBox();
 
     List<Widget> rows = [];
-    
+
+    final diversion = widget.liveStatus.diversion;
+    final divFromIdx = diversion == null ? -1 : route.indexWhere((s) => s.stationCode == diversion.fromCode);
+    bool divNoticeAdded = false;
+
     // We will build groups: Halt, followed by its intermediates.
     for (int i = 0; i < route.length; i++) {
       final station = route[i];
@@ -121,6 +125,11 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
       }
 
       bool isLastHalt = (i + intermediates.length + 1) >= route.length;
+
+      if (diversion != null && !divNoticeAdded && divFromIdx != -1 && i > divFromIdx) {
+        divNoticeAdded = true;
+        rows.add(_buildDiversionNotice(context, diversion));
+      }
 
       // Add the Halt Row
       rows.add(_buildRow(context, station, isLast: isLastHalt && intermediates.isEmpty));
@@ -213,6 +222,79 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
     );
   }
 
+  bool _isOnDivertedPath(RouteStation station) {
+    final d = widget.liveStatus.diversion;
+    if (d == null) return false;
+    return d.divertedCodes.contains(station.stationCode);
+  }
+
+  /// Marks where the train leaves its normal path and lists the scheduled
+  /// stations it will not serve on this run.
+  Widget _buildDiversionNotice(BuildContext context, Diversion diversion) {
+    final theme = Theme.of(context);
+    final muted = AppTheme.mutedColor(context);
+    final orange = Colors.orange.shade800;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(width: 60),
+          SizedBox(
+            width: 30,
+            child: Center(child: Container(width: 3, color: orange.withValues(alpha: 0.6))),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: orange.withValues(alpha: 0.1),
+                border: Border.all(color: orange.withValues(alpha: 0.5)),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.alt_route_rounded, size: 16, color: orange),
+                      const SizedBox(width: 6),
+                      Text('diversion_route_notice'.tr(), style: TextStyle(fontWeight: FontWeight.bold, color: orange)),
+                    ],
+                  ),
+                  if (diversion.skipped.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('diversion_not_stopping'.tr(), style: TextStyle(fontSize: 11, color: muted)),
+                    const SizedBox(height: 4),
+                    for (final st in diversion.skipped)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          '${st.name} (${st.code})',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                      ),
+                  ],
+                  if (diversion.toName.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('diversion_rejoins'.tr(args: ['${diversion.toName} (${diversion.toCode})']), style: TextStyle(fontSize: 11, color: muted)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 60),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRow(BuildContext context, RouteStation station, {required bool isLast, bool isIntermediate = false}) {
     final theme = Theme.of(context);
     final muted = AppTheme.mutedColor(context);
@@ -276,6 +358,8 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
     
     Color dotColor = isPassed ? AppTheme.statusConfirmed : AppTheme.statusNeutral;
     if (isCurrent) dotColor = AppTheme.statusConfirmed;
+    final cancelled = station.isCancelled;
+    if (cancelled) dotColor = AppTheme.statusCancelled;
 
     return Container(
       key: isCurrent ? _currentStationKey : null,
@@ -381,9 +465,24 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                         style: TextStyle(
                           fontWeight: isIntermediate ? FontWeight.normal : FontWeight.bold,
                           fontSize: isIntermediate ? 13 : 15,
-                          color: isPassed ? theme.colorScheme.onSurface : muted,
+                          color: cancelled ? AppTheme.statusCancelled : (isPassed ? theme.colorScheme.onSurface : muted),
+                          decoration: cancelled ? TextDecoration.lineThrough : null,
                         ),
                       ),
+                      if (cancelled) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'station_cancelled'.tr(),
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.statusCancelled),
+                        ),
+                      ],
+                      if (_isOnDivertedPath(station) && !isIntermediate) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'diversion_chip'.tr(),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.orange.shade800),
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       Row(
                         children: [

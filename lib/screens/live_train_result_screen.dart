@@ -218,9 +218,205 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     }
   }
 
+  Widget _buildNoRouteScaffold(BuildContext context) {
+    final theme = Theme.of(context);
+    final data = _currentData;
+    final cancelled = data.statusNote.toLowerCase() == 'cancelled' ||
+        data.notices.any((n) => n.type.toUpperCase().contains('CANCEL'));
+    final color = cancelled ? AppTheme.statusCancelled : Colors.orange.shade800;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${data.trainNumber} · ${data.trainName}', style: const TextStyle(fontSize: 16)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              border: Border.all(color: color.withValues(alpha: 0.5)),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                Icon(cancelled ? Icons.cancel_rounded : Icons.info_outline_rounded, size: 48, color: color),
+                const SizedBox(height: 12),
+                Text(
+                  (cancelled ? 'train_cancelled' : 'no_live_data').tr(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(color: color, fontWeight: FontWeight.bold),
+                ),
+                for (final n in data.notices) ...[
+                  const SizedBox(height: 8),
+                  Text(n.message, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+                ],
+                if (data.date.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(data.date, style: theme.textTheme.bodySmall),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: const SafeArea(child: AdPlaceholder(type: AdType.banner, height: 60)),
+    );
+  }
+
+  /// Localized text for a partial cancellation, or null when not applicable
+  /// (falls back to the API's English message).
+  String? _partialMessage() {
+    final p = _currentData.partial;
+    if (p == null) return null;
+    String name(String code) {
+      final i = _currentData.route.indexWhere((s) => s.stationCode == code);
+      return i == -1 ? code : '${_currentData.route[i].stationName} ($code)';
+    }
+    return (p.isSource ? 'partial_source' : 'partial_dest').tr(args: [name(p.newCode), name(p.originalCode)]);
+  }
+
+  String? _rescheduleMessage() {
+    final r = _currentData.reschedule;
+    if (r == null) return null;
+    final i = _currentData.route.indexWhere((s) => s.stationCode == r.stationCode);
+    final station = i == -1 ? r.stationCode : '${_currentData.route[i].stationName} (${r.stationCode})';
+    final h = r.delayMinutes ~/ 60;
+    final m = r.delayMinutes % 60;
+    final late = h > 0 ? 'duration_h_m'.tr(args: ['$h', '$m']) : 'mins_n'.tr(args: ['$m']);
+    return 'rescheduled_msg'.tr(args: [station, r.time, late]);
+  }
+
+  String _diversionMessage(Diversion d) => 'diversion_between'.tr(
+        args: ['${d.fromName} (${d.fromCode})', '${d.toName} (${d.toCode})'],
+      );
+
+  Widget _buildNoticeBanner(BuildContext context) {
+    final data = _currentData;
+    final diversion = data.diversion;
+    final color = (diversion != null || data.partial != null || data.reschedule != null) ? Colors.orange.shade800 : Colors.red.shade700;
+
+    return Container(
+      width: double.infinity,
+      color: color,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(diversion != null ? Icons.alt_route_rounded : Icons.info_outline_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final n in data.notices)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      (n.isDiversion && diversion != null)
+                          ? _diversionMessage(diversion)
+                          : (_partialMessage() ?? _rescheduleMessage() ?? n.message),
+                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                if (diversion != null && diversion.skipped.isNotEmpty)
+                  GestureDetector(
+                    onTap: () => _showDiversionSheet(context, diversion),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '${'diversion_skipped_count'.tr(args: [diversion.skipped.length.toString()])}  •  ${'diversion_details'.tr()}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.underline,
+                          decorationColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () => setState(() => _showExceptionBanner = false),
+            child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDiversionSheet(BuildContext context, Diversion diversion) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(20),
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.alt_route_rounded, color: Colors.orange.shade800),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('diversion_title'.tr(), style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(_diversionMessage(diversion)),
+              const SizedBox(height: 16),
+              Text('diversion_not_stopping'.tr(), style: Theme.of(ctx).textTheme.labelLarge?.copyWith(color: AppTheme.statusCancelled)),
+              const SizedBox(height: 8),
+              for (final st in diversion.skipped)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.block_rounded, size: 16, color: AppTheme.statusCancelled),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('${st.name} (${st.code})', style: const TextStyle(decoration: TextDecoration.lineThrough)),
+                      ),
+                      if (st.scheduledDeparture != null || st.scheduledArrival != null)
+                        Text(
+                          'diversion_scheduled'.tr(args: [formatDiversionTime(st.scheduledArrival ?? st.scheduledDeparture!)]),
+                          style: Theme.of(ctx).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String formatDiversionTime(String iso) {
+    try {
+      final dt = DateTime.parse(iso).toLocal();
+      final h = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
+      return '$h:${dt.minute.toString().padLeft(2, '0')} ${dt.hour >= 12 ? 'PM' : 'AM'}';
+    } catch (_) {
+      return iso;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     const double adBannerHeight = 60.0;
+
+    // A cancelled train comes back with no route and no location, so there is
+    // no timeline to draw; show what the API says instead.
+    if (_currentData.route.isEmpty) return _buildNoRouteScaffold(context);
 
     return PipWidget(
       pipBuilder: (context) => TrainPipMapWidget(
@@ -239,30 +435,8 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
               color: const Color(0xFF30827E),
               child: _buildInfoCard(context),
             ),
-            if (_currentData.exception != null && _showExceptionBanner)
-                Container(
-                  width: double.infinity,
-                  color: Colors.red.shade700,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.info_outline_rounded, color: Colors.white, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _currentData.exception!.message,
-                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () => setState(() => _showExceptionBanner = false),
-                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
-                      ),
-                    ],
-                  ),
-                ),
+            if (_currentData.notices.isNotEmpty && _showExceptionBanner)
+              _buildNoticeBanner(context),
               Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.5)),
             _buildTimelineStickyHeader(context),
             Expanded(
@@ -584,13 +758,13 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     int bIndex = widget.boardStationCode != null
         ? _currentData.route
             .indexWhere((s) => s.stationCode == widget.boardStationCode)
-        : 0;
+        : _currentData.firstRunIndex;
     int dIndex = widget.destStationCode != null
         ? _currentData.route
             .indexWhere((s) => s.stationCode == widget.destStationCode)
-        : _currentData.route.length - 1;
-    if (bIndex == -1) bIndex = 0;
-    if (dIndex == -1) dIndex = _currentData.route.length - 1;
+        : _currentData.lastRunIndex;
+    if (bIndex == -1) bIndex = _currentData.firstRunIndex;
+    if (dIndex == -1) dIndex = _currentData.lastRunIndex;
     
     final startStation = _currentData.route[bIndex];
     final destStation = _currentData.route[dIndex];

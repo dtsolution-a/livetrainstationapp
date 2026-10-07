@@ -44,7 +44,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
   void initState() {
     super.initState();
     if (widget.liveStatus.route.isNotEmpty) {
-      _selectedStation = widget.liveStatus.route.last;
+      _selectedStation = widget.liveStatus.route[widget.liveStatus.lastRunIndex];
     }
     _checkPermissions();
   }
@@ -90,13 +90,15 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
     final route = widget.liveStatus.route;
     if (route.length < 2) return null;
     final startStr = route.first.scheduledDeparture ?? route.first.scheduledArrival;
-    final endStr = route.last.scheduledArrival ?? route.last.scheduledDeparture;
+    final last = route[widget.liveStatus.lastRunIndex];
+    final first = route[widget.liveStatus.firstRunIndex];
+    final endStr = last.scheduledArrival ?? last.scheduledDeparture;
     if (startStr == null || startStr.isEmpty || endStr == null || endStr.isEmpty) return null;
     try {
       final start = DateTime.parse(startStr);
       final end = DateTime.parse(endStr);
       final minutes = end.difference(start).inMinutes;
-      final km = route.last.distance - route.first.distance;
+      final km = last.distance - first.distance;
       if (minutes <= 0 || km <= 0) return null;
       return km / minutes;
     } catch (_) {
@@ -248,7 +250,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
               isExpanded: true,
               value: _selectedStation,
               hint: Text('select_station'.tr()),
-              items: widget.liveStatus.route.where((s) => s.isHalt && s.sequence >= widget.liveStatus.currentLocation.sequence).map((station) {
+              items: widget.liveStatus.route.where((s) => s.isHalt && !s.isCancelled && s.sequence >= widget.liveStatus.currentLocation.sequence).map((station) {
                 return DropdownMenuItem<RouteStation>(
                   value: station,
                   child: Text('${station.stationName} (${station.stationCode})'),
