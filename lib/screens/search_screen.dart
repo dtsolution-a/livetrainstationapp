@@ -50,7 +50,8 @@ class _SearchScreenState extends State<SearchScreen> {
     final to = _to.toUpperCase();
     final results = await context.read<SearchProvider>().searchTrains(from, to);
     if (results != null && context.mounted) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => SearchResultsScreen(from: from, to: to, trains: results)));
+      // Replace the search form so Back from the results returns to Home.
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => SearchResultsScreen(from: from, to: to, trains: results)));
     }
   }
 

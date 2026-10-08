@@ -21,6 +21,7 @@ class LiveScreen extends StatefulWidget {
   final String? initialQuery;
   final String? boardStationCode;
   final String? destStationCode;
+  final DateTime? initialDate;
 
   const LiveScreen({
     super.key, 
@@ -28,6 +29,7 @@ class LiveScreen extends StatefulWidget {
     this.initialQuery,
     this.boardStationCode,
     this.destStationCode,
+    this.initialDate,
   });
 
   @override
@@ -51,6 +53,7 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedDate = widget.initialDate;
     final query = widget.initialQuery;
     if (query != null && query.isNotEmpty) {
       _trainNo = query;

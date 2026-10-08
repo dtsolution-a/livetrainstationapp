@@ -452,9 +452,9 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,23 +500,25 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                     ],
                   ),
                   if (isCurrent && widget.tooltipText != null && _showTooltip)
-                    Positioned(
-                      left: 30, // Push left just enough to be near the icon, but not overlap it
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
                       child: Container(
+                        margin: const EdgeInsets.only(top: 8, bottom: 8, right: 16),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: (widget.tooltipText?.startsWith('Arrived') == true) 
                             ? AppTheme.statusConfirmed 
                             : AppTheme.deepTeal,
-                          borderRadius: BorderRadius.circular(4),
-                          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(widget.tooltipText!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
                             const SizedBox(height: 2),
-                            Text('Updated few seconds ago', style: TextStyle(color: Colors.white.withOpacity( 0.9), fontSize: 11)),
+                            Text('Updated just now', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11)),
                           ],
                         ),
                       ),

@@ -193,7 +193,7 @@
   "tab_pnr": "PNR",
   "tab_routes": "रूट",
   "board_pick_station": "कृपया स्टेशन चुनें",
-  "station_board_title": "स्टेशन बोर्ड",
+  "station_board_title": "स्टेशन प्रस्थान बोर्ड",
   "track_train_or_pnr": "ट्रेन या PNR ट्रैक करें",
   "auto_live_running": "ऑटो (अभी चल रही)",
   "train_number_or_name": "ट्रेन नंबर या नाम",
@@ -307,5 +307,9 @@
   "partial_source": "ट्रेन आंशिक रूप से रद्द है। यह {} से चलेगी, {} से नहीं।",
   "partial_dest": "ट्रेन आंशिक रूप से रद्द है। यह {} तक ही जाएगी, {} तक नहीं।",
   "station_cancelled": "रद्द",
+  "show_over_lock_screen": "लॉक स्क्रीन पर ऐप खोलें",
+  "lock_screen_needs_location": "इसके लिए लोकेशन को \"हमेशा अनुमति दें\" पर रखना होगा। अगली स्क्रीन पर वही चुनें।",
+  "lock_screen_location_denied": "लोकेशन \"हमेशा अनुमति दें\" नहीं मिली, इसलिए यह विकल्प बंद रहेगा।",
+  "continue_btn": "आगे बढ़ें",
   "rescheduled_msg": "ट्रेन का समय बदला गया है। {} से {} बजे चलेगी ({} देरी)।"
 }

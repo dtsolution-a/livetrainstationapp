@@ -45,7 +45,7 @@ class _ActiveAlarmInfoSheetState extends State<ActiveAlarmInfoSheet> {
     final String distanceStr = distanceToTrigger == 0.0 ? 'triggering_soon'.tr() : 'km_left'.tr(args: [distanceToTrigger.toStringAsFixed(1)]);
 
     return Container(
-      margin: const EdgeInsets.all(16),
+      margin: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).padding.bottom),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,

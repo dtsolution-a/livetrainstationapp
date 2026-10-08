@@ -177,11 +177,12 @@ class ApiService {
   }
 
   Future<StationBoard> getStationBoard(String code, int hours) async {
-    final body = await _get('/station/$code/board?hours=$hours');
+    final body = await _get('/station/$code/live?hours=$hours');
     return StationBoard.fromJson(body['data'] as Map<String, dynamic>);
   }
 
   Future<Map<String, dynamic>> getCoachPosition(String trainNumber) async {
-    return await _get('/train/$trainNumber/coach');
+    final body = await _get('/train/$trainNumber/coaches');
+    return body['data'] as Map<String, dynamic>? ?? const {};
   }
 }

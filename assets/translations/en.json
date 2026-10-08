@@ -193,7 +193,7 @@
   "tab_pnr": "PNR",
   "tab_routes": "Routes",
   "board_pick_station": "Please pick a station",
-  "station_board_title": "Station Board",
+  "station_board_title": "Station Departure Board",
   "track_train_or_pnr": "Track a Train or PNR",
   "auto_live_running": "Auto (currently running)",
   "train_number_or_name": "Train number or name",
@@ -307,5 +307,9 @@
   "partial_source": "Train is partially cancelled. It starts from {} instead of {}.",
   "partial_dest": "Train is partially cancelled. It terminates at {} instead of {}.",
   "station_cancelled": "CANCELLED",
+  "show_over_lock_screen": "Open app over lock screen",
+  "lock_screen_needs_location": "To use this, location must be set to \"Allow all the time\". Choose it on the next screen.",
+  "lock_screen_location_denied": "Location \"Allow all the time\" was not granted, so this option stays off.",
+  "continue_btn": "Continue",
   "rescheduled_msg": "Train is rescheduled. Departs from {} at {} ({} late)."
 }

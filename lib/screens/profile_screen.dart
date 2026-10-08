@@ -7,6 +7,7 @@ import 'dart:io';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../services/history_service.dart';
+import '../services/lock_screen_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_card.dart';
 import '../providers/theme_provider.dart';
@@ -22,11 +23,38 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _profileService = ProfileService();
   UserProfile? _profile;
+  bool _showOverLock = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    LockScreenService.instance.isEnabled().then((v) {
+      if (mounted) setState(() => _showOverLock = v);
+    });
+  }
+
+  Future<void> _toggleLockScreen(bool value) async {
+    if (value) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('show_over_lock_screen'.tr()),
+          content: Text('lock_screen_needs_location'.tr()),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('continue_btn'.tr())),
+          ],
+        ),
+      );
+      if (go != true) return;
+    }
+    final ok = await LockScreenService.instance.setEnabled(value);
+    if (!mounted) return;
+    setState(() => _showOverLock = ok ? value : false);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('lock_screen_location_denied'.tr())));
+    }
   }
 
   Future<void> _load() async {
@@ -305,6 +333,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }),
                   ),
                   const SizedBox(height: 32),
+                  Text('settings'.tr(), style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 16),
+                  PremiumCard(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: EdgeInsets.zero,
+                    child: SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                      secondary: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.screen_lock_portrait_rounded, color: theme.colorScheme.onSurface, size: 20),
+                      ),
+                      title: Text('show_over_lock_screen'.tr(), style: theme.textTheme.titleMedium),
+                      value: _showOverLock,
+                      onChanged: _toggleLockScreen,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   Text('about'.tr(), style: theme.textTheme.titleLarge),
                   const SizedBox(height: 16),
                   _settingsTile(context, icon: Icons.info_outline_rounded, label: 'app_version'.tr(), onTap: null),

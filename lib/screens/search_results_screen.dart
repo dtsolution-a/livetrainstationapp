@@ -112,7 +112,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       children: List.generate(7, (i) {
         final isActive = runningDays[i] == '1';
         return Padding(
-          padding: const EdgeInsets.only(right: 6.0),
+          padding: const EdgeInsets.only(right: 4.0),
           child: Text(
             days[i],
             style: theme.textTheme.labelMedium?.copyWith(
@@ -122,6 +122,155 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           ),
         );
       }),
+    );
+  }
+
+  void _openLive(BuildContext context, TrainSearchResult t) {
+    // The live API is keyed by the train's origin date; when the passenger
+    // boards N days after origin, step the chosen date back by N.
+    DateTime? originDate;
+    if (t.originDayShift > 0) {
+      final d = _selectedDate ?? DateTime.now();
+      originDate = DateTime(d.year, d.month, d.day).subtract(Duration(days: t.originDayShift));
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LiveScreen(
+        initialMode: 'train',
+        initialQuery: t.trainNumber,
+        boardStationCode: t.fromStationCode,
+        destStationCode: t.toStationCode,
+        initialDate: originDate,
+      ),
+    ));
+  }
+
+  Widget _buildTrainCard(BuildContext context, TrainSearchResult t, int index, bool runs, bool hasDeparted, bool stationMismatch) {
+    final theme = Theme.of(context);
+    final muted = AppTheme.mutedColor(context);
+
+    Widget timeBlock(String time, String code, {String? suffix, CrossAxisAlignment align = CrossAxisAlignment.start}) {
+      return Column(
+        crossAxisAlignment: align,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(TimeFormatter.format12Hour(time), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: theme.colorScheme.primary)),
+              if (suffix != null) Text(' $suffix', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: theme.colorScheme.tertiary)),
+            ],
+          ),
+          Text(code, style: TextStyle(fontSize: 11, color: muted)),
+        ],
+      );
+    }
+
+    Widget badge(String text, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
+          ),
+          child: Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
+        );
+
+    return PremiumCard(
+      key: index == _firstUpcomingIndex ? _upcomingTrainKey : null,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      onTap: () => runs ? _openLive(context, t) : _viewRoute(context, t.trainNumber),
+      child: Opacity(
+        opacity: hasDeparted ? 0.55 : 1.0,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(t.trainNumber, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: theme.colorScheme.primary)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(t.trainName, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                ),
+                InkWell(
+                  onTap: () => _viewRoute(context, t.trainNumber),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Icon(Icons.route_rounded, size: 20, color: theme.colorScheme.primary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                timeBlock(t.fromTime, t.fromStationCode),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Column(
+                      children: [
+                        Text(t.travelTime, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: muted)),
+                        Row(
+                          children: [
+                            Expanded(child: Divider(height: 6, color: theme.dividerColor)),
+                            Icon(Icons.arrow_forward_rounded, size: 12, color: muted),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                timeBlock(t.toTime, t.toStationCode,
+                    suffix: t.arrivalDayOffset > 0 ? '+${t.arrivalDayOffset}' : null, align: CrossAxisAlignment.end),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _buildRunningDays(context, t.runningDays),
+                      if (!runs) badge('not_running_on_date'.tr(), AppTheme.statusCancelled),
+                      if (hasDeparted) badge('departed'.tr(), theme.colorScheme.error),
+                    ],
+                  ),
+                ),
+                if (t.distance.isNotEmpty)
+                  Text('distance_km'.tr(args: [t.distance]), style: TextStyle(fontSize: 11, color: muted)),
+              ],
+            ),
+            if (stationMismatch) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(Icons.info_outline, size: 13, color: theme.colorScheme.tertiary),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'note_train_runs'.tr(args: [t.fromStationCode, t.toStationCode]),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: theme.colorScheme.tertiary),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -278,182 +427,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
                       final bool stationMismatch = t.fromStationCode != widget.from || t.toStationCode != widget.to;
 
-                      return PremiumCard(
-                        key: i == _firstUpcomingIndex ? _upcomingTrainKey : null,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.all(16),
-                        onTap: () {
-                          if (runsOnSelectedDate) {
-                            Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => LiveScreen(
-                                initialMode: 'train', 
-                                initialQuery: t.trainNumber,
-                                boardStationCode: t.fromStationCode,
-                                destStationCode: t.toStationCode,
-                              ),
-                            ));
-                          } else {
-                            _viewRoute(context, t.trainNumber);
-                          }
-                        },
-                        child: Opacity(
-                          opacity: hasDeparted ? 0.55 : 1.0,
-                          child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (stationMismatch)
-                              Container(
-                                width: double.infinity,
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.tertiary.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: theme.colorScheme.tertiary.withValues(alpha: 0.3)),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.info_outline, size: 16, color: theme.colorScheme.tertiary),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'note_train_runs'.tr(args: [t.fromStationCode, t.toStationCode]),
-                                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.tertiary, fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.tertiary.withValues(alpha: 0.2),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(Icons.train_rounded, color: theme.colorScheme.primary, size: 20),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${t.trainNumber} - ${t.trainName}',
-                                        style: theme.textTheme.titleMedium,
-                                      ),
-                                      if (!runsOnSelectedDate) ...[
-                                        const SizedBox(height: 2),
-                                        Text('not_running_on_date'.tr(), style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.statusCancelled)),
-                                      ],
-                                      if (hasDeparted) ...[
-                                        const SizedBox(height: 4),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: theme.colorScheme.error.withValues(alpha: 0.1),
-                                            borderRadius: BorderRadius.circular(4),
-                                            border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.3)),
-                                          ),
-                                          child: Text('departed'.tr(), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.error, fontWeight: FontWeight.bold, fontSize: 10)),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(TimeFormatter.format12Hour(t.fromTime), style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
-                                  const SizedBox(height: 4),
-                                  Text(t.fromStationCode, style: theme.textTheme.labelMedium?.copyWith(color: AppTheme.mutedColor(context))),
-                                ],
-                              ),
-                              Column(
-                                children: [
-                                  Icon(Icons.arrow_forward_rounded, size: 16, color: AppTheme.mutedColor(context)),
-                                  const SizedBox(height: 4),
-                                  Text(t.travelTime, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(TimeFormatter.format12Hour(t.toTime), style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary)),
-                                  const SizedBox(height: 4),
-                                  Text(t.toStationCode, style: theme.textTheme.labelMedium?.copyWith(color: AppTheme.mutedColor(context))),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _buildRunningDays(context, t.runningDays),
-                              if (t.distance.isNotEmpty)
-                                Text('distance_km'.tr(args: [t.distance]), style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.mutedColor(context))),
-                            ],
-                          ),
-                          
-                          // Buttons for Route and Live
-                          const SizedBox(height: 16),
-                          Divider(color: theme.dividerColor.withValues(alpha: 0.5)),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () => _viewRoute(context, t.trainNumber),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: theme.colorScheme.primary,
-                                    side: BorderSide(color: theme.colorScheme.primary),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
-                                  ),
-                                  child: Text('view_route'.tr(), style: TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                              if (runsOnSelectedDate) ...[
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: () {
-                                      Navigator.of(context).push(MaterialPageRoute(
-                                        builder: (_) => LiveScreen(
-                                          initialMode: 'train', 
-                                          initialQuery: t.trainNumber,
-                                          boardStationCode: t.fromStationCode,
-                                          destStationCode: t.toStationCode,
-                                        ),
-                                      ));
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: theme.colorScheme.primary,
-                                      foregroundColor: isDark ? AppTheme.darkBackground : Colors.white,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                      padding: const EdgeInsets.symmetric(vertical: 12),
-                                      elevation: 0,
-                                    ),
-                                    child: Text('view_live'.tr(), style: TextStyle(fontWeight: FontWeight.bold)),
-                                  ),
-                                ),
-                              ]
-                            ],
-                          )
-
-                        ],
-                      ),
-                      ),
-                    );
+                      return _buildTrainCard(context, t, i, runsOnSelectedDate, hasDeparted, stationMismatch);
                   }),
                 ),
               ),

@@ -16,6 +16,19 @@ class TrainSearchResult {
   final int liveDelayMinutes;
   final TrainException? exception;
 
+  /// Journey day (1-based, counted from the train's origin departure) on which
+  /// it leaves [fromStationCode] / reaches [toStationCode].
+  final int fromDay;
+  final int toDay;
+
+  /// Days after the origin departure that the train reaches the boarding
+  /// station. [runningDays] is already shifted by this, so it reflects the
+  /// day the passenger boards, not the day the train starts.
+  int get originDayShift => fromDay > 1 ? fromDay - 1 : 0;
+
+  /// Days after boarding that the train arrives at the destination.
+  int get arrivalDayOffset => toDay > fromDay ? toDay - fromDay : 0;
+
   TrainSearchResult({
     required this.trainNumber,
     required this.trainName,
@@ -31,7 +44,19 @@ class TrainSearchResult {
     required this.halts,
     this.liveDelayMinutes = 0,
     this.exception,
+    this.fromDay = 1,
+    this.toDay = 1,
   });
+
+  /// Rotates a Mon..Sun '1'/'0' mask forward by [shift] days.
+  static String shiftDays(String mask, int shift) {
+    if (shift <= 0 || mask.length != 7) return mask;
+    final out = List.filled(7, '0');
+    for (var i = 0; i < 7; i++) {
+      out[(i + shift) % 7] = mask[i];
+    }
+    return out.join();
+  }
 
   factory TrainSearchResult.fromJson(Map<String, dynamic> json) {
     if (json['train'] is Map<String, dynamic>) return TrainSearchResult._fromNested(json);
@@ -56,8 +81,11 @@ class TrainSearchResult {
   /// totalHaltsBetween}`.
   factory TrainSearchResult._fromNested(Map<String, dynamic> json) {
     final train = json['train'] as Map<String, dynamic>;
-    final from = json['from'] as Map<String, dynamic>? ?? const {};
-    final to = json['to'] as Map<String, dynamic>? ?? const {};
+    final segment = json['journeySegment'] as Map<String, dynamic>?;
+    final from = (json['from'] ?? segment?['from']) as Map<String, dynamic>? ?? const {};
+    final to = (json['to'] ?? segment?['to']) as Map<String, dynamic>? ?? const {};
+    final fromDay = (from['day'] as num?)?.toInt() ?? 1;
+    final toDay = (to['day'] as num?)?.toInt() ?? fromDay;
 
     const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     final runDays = (train['runDays'] as List<dynamic>? ?? const []).map((d) => d.toString().toLowerCase()).toSet();
@@ -73,9 +101,11 @@ class TrainSearchResult {
       fromTime: from['departure']?.toString() ?? from['arrival']?.toString() ?? '',
       toTime: to['arrival']?.toString() ?? to['departure']?.toString() ?? '',
       travelTime: minutes == null ? '' : L10n.duration(minutes),
-      runningDays: order.map((d) => runDays.contains(d) ? '1' : '0').join(),
+      runningDays: shiftDays(order.map((d) => runDays.contains(d) ? '1' : '0').join(), fromDay > 1 ? fromDay - 1 : 0),
       distance: json['distance']?.toString() ?? '',
       halts: (json['totalHaltsBetween'] as num?)?.toInt() ?? 0,
+      fromDay: fromDay,
+      toDay: toDay,
     );
   }
 }

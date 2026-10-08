@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'coach_position_screen.dart';
 import 'package:provider/provider.dart';
@@ -50,6 +51,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
   bool _showExceptionBanner = true;
   bool _isCardExpanded = false;
   String _currentStatusText = 'Location unknown';
+  String _lastArrivedStationName = '';
   final GlobalKey<StatusTimelineState> _timelineKey =
       GlobalKey<StatusTimelineState>();
 
@@ -162,10 +164,8 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
       }
       setState(() => _isRefreshing = false);
 
-      // Only scroll + show tooltip on manual refresh.
-      if (!silent) {
-        _timelineKey.currentState?.showRefreshTooltip();
-      }
+      // Always scroll + show tooltip on refresh as requested by user.
+      _timelineKey.currentState?.showRefreshTooltip();
     }
   }
 
@@ -423,9 +423,15 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
         liveStatus: _currentData,
         statusText: _currentStatusText,
       ),
-      builder: (context) => Scaffold(
+      builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+        ),
+        child: Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Column(
           children: [
@@ -496,7 +502,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
           height: 60,
         ),
       ),
-    ));
+    )));
   }
 
   void _showActiveAlarmSheet(BuildContext context, AlarmProvider alarm, double remainingKm) {
@@ -574,7 +580,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     final fgColor = isDark ? AppTheme.darkBackground : Colors.white;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
+      padding: EdgeInsets.fromLTRB(4, 10 + MediaQuery.of(context).padding.top, 4, 10),
       color: theme.colorScheme.primary,
       child: Row(
         children: [
@@ -769,49 +775,63 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     final startStation = _currentData.route[bIndex];
     final destStation = _currentData.route[dIndex];
 
+    RouteStation? currentStation;
+    RouteStation? nextStation;
+    RouteStation? nextHaltStation;
+    double exactCurrentDistance = 0.0;
+
     if (currentIndex != -1) {
-      final currentStation = _currentData.route[currentIndex];
-      final nextStation = currentIndex < _currentData.route.length - 1
+      currentStation = _currentData.route[currentIndex];
+      nextStation = currentIndex < _currentData.route.length - 1
           ? _currentData.route[currentIndex + 1]
           : null;
+          
+      for (int i = currentIndex + 1; i < _currentData.route.length; i++) {
+        if (_currentData.route[i].isHalt) {
+          nextHaltStation = _currentData.route[i];
+          break;
+        }
+      }
 
-      if (currentLoc.status == 'departed') {
-        if (currentStation.stationCode == destStation.stationCode) {
-          statusText = 'crossed_station'.tr(args: [destStation.stationName]);
+      exactCurrentDistance = currentStation.distance.toDouble();
+      if (nextStation != null && currentLoc.status == 'departed') {
+        exactCurrentDistance += (nextStation.distance - currentStation.distance) *
+            currentLoc.segmentProgress;
+      }
+
+      if (currentLoc.status == 'departed' || currentLoc.status == 'unknown') {
+        if (currentStation.stationCode == _currentData.route[_currentData.lastRunIndex].stationCode) {
+          statusText = 'crossed_station'.tr(args: [_currentData.route[_currentData.lastRunIndex].stationName]);
         } else {
-          statusText = 'departed_from'.tr(args: [currentStation.stationName]);
+          if (nextStation != null) {
+            double kmLeft = nextStation.distance - exactCurrentDistance;
+            if (kmLeft <= 0.3) {
+              statusText = 'arrived_station'.tr(args: [nextStation.stationName]);
+            } else {
+              statusText = '${kmLeft.toStringAsFixed(1)} km left to reach ${nextStation.stationName}';
+            }
+          } else {
+            statusText = 'departed_from'.tr(args: [currentStation.stationName]);
+          }
         }
       } else if (currentLoc.status == 'arrived' || currentLoc.status == 'at-station') {
-        if (currentStation.stationCode == startStation.stationCode) {
+        if (currentStation.stationCode == _currentData.route[_currentData.firstRunIndex].stationCode) {
           statusText = 'not_started_from'.tr(args: [currentStation.stationName]);
-        } else if (currentStation.stationCode == destStation.stationCode) {
+        } else if (currentStation.stationCode == _currentData.route[_currentData.lastRunIndex].stationCode) {
           statusText = 'reached_destination'.tr();
         } else {
           statusText = 'arrived_station'.tr(args: [currentStation.stationName]);
         }
-      } else if (currentLoc.status == 'unknown') {
-        if (currentStation.stationCode == startStation.stationCode) {
-          if (currentIndex == 0) {
-            statusText = 'not_started_from'.tr(args: [currentStation.stationName]);
-          } else {
-            statusText = 'arrived_station'.tr(args: [currentStation.stationName]);
-          }
-        } else if (currentStation.stationCode == destStation.stationCode) {
-          statusText = 'reached_destination'.tr();
-        } else {
-          statusText = 'departed_from'.tr(args: [currentStation.stationName]);
-        }
       } else {
         if (nextStation != null) {
           if (currentLoc.status == 'arrived' || currentLoc.status == 'at-station') {
-            if (currentStation.stationCode == destStation.stationCode) {
+            if (currentStation.stationCode == _currentData.route[_currentData.lastRunIndex].stationCode) {
               statusText = 'reached_destination'.tr();
             } else {
-              statusText = 'arrived_station'.tr(args: [nextStation.stationName]);
+              statusText = 'arrived_station'.tr(args: [currentStation.stationName]);
             }
           } else {
-            statusText =
-                'departed_from'.tr(args: [currentStation.stationName]);
+            statusText = 'departed_from'.tr(args: [currentStation.stationName]);
           }
         } else {
           statusText = 'passed_station'.tr(args: [currentStation.stationName]);
@@ -837,42 +857,11 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-
       if (_currentStatusText != statusText && mounted) {
-
         setState(() => _currentStatusText = statusText);
-
       }
-
     });
 
-    
-
-    final currentStation =
-        currentIndex != -1 ? _currentData.route[currentIndex] : null;
-    final nextStation =
-        (currentIndex != -1 && currentIndex < _currentData.route.length - 1)
-            ? _currentData.route[currentIndex + 1]
-            : null;
-
-    RouteStation? nextHaltStation;
-    if (currentIndex != -1) {
-      for (int i = currentIndex + 1; i < _currentData.route.length; i++) {
-        if (_currentData.route[i].isHalt) {
-          nextHaltStation = _currentData.route[i];
-          break;
-        }
-      }
-    }
-
-    double exactCurrentDistance = 0.0;
-    if (currentStation != null) {
-      exactCurrentDistance = currentStation.distance.toDouble();
-      if (nextStation != null && currentLoc.status == 'departed') {
-        exactCurrentDistance += (nextStation.distance - currentStation.distance) *
-            currentLoc.segmentProgress;
-      }
-    }
 
     return GestureDetector(
       onTap: () => setState(() => _isCardExpanded = !_isCardExpanded),

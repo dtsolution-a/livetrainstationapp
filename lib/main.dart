@@ -13,6 +13,7 @@ import 'services/history_service.dart';
 import 'services/profile_service.dart';
 import 'services/route_cache_service.dart';
 import 'services/gps_tracking_service.dart';
+import 'services/lock_screen_service.dart';
 import 'providers/pnr_provider.dart';
 import 'providers/live_tracking_provider.dart';
 import 'providers/search_provider.dart';
@@ -205,17 +206,10 @@ class _RailSathiAppState extends State<RailSathiApp> {
   Future<void> _requestPermissionsOnStartup() async {
     // Request basic permissions sequentially to ensure smooth prompt flow
     await Permission.notification.request();
+    // "While using the app" is enough; "Allow all the time" is only asked when
+    // the user enables the lock-screen option in Profile.
     await Permission.location.request();
-    
-    // Request background location and battery exemption if location is granted
-    if (await Permission.location.isGranted) {
-      await Permission.locationAlways.request();
-    }
-    
-    // Attempt battery optimization exemption
-    try {
-      await Permission.ignoreBatteryOptimizations.request();
-    } catch (_) {}
+    await LockScreenService.instance.applySaved();
   }
 
   @override
