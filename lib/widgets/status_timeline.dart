@@ -137,10 +137,46 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
       // Add Intermediates
       if (intermediates.isNotEmpty) {
         bool isExpanded = _expandedSections.contains(station.stationCode);
-        bool isExpanderPassed = station.status == 'departed' || station.status == 'passed';
+
+        // Decide how much of the expander line is green based on where the train
+        // really is (the parent halt being 'departed' only means the train is
+        // somewhere AFTER it, not that it has crossed the whole hidden section).
+        final cl = widget.liveStatus.currentLocation;
+        final trainIdx = route.indexWhere((s) => s.stationCode == cl.stationCode);
+        final nextHaltIdx = i + intermediates.length + 1;
+        bool isExpanderPassed;
+        double expanderFraction = 0.0;
+        if (trainIdx == -1) {
+          isExpanderPassed = station.status == 'departed' || station.status == 'passed';
+        } else if (trainIdx >= nextHaltIdx) {
+          isExpanderPassed = true;
+        } else if (trainIdx < i) {
+          isExpanderPassed = false;
+        } else {
+          isExpanderPassed = false;
+          final p = cl.segmentProgress.clamp(0.0, 1.0);
+          final departed = cl.status == 'departed' || cl.status == 'running';
+          if (isExpanded) {
+            // Expander sits right after the halt row; green only once the train
+            // has moved past the halt row's lower half.
+            if (trainIdx > i) {
+              isExpanderPassed = true;
+            } else if (departed && p > 0.5) {
+              isExpanderPassed = true;
+            }
+          } else if (!(trainIdx == i && (!departed || p <= 0.5))) {
+            // Collapsed: fill proportionally by distance travelled.
+            final cur = route[trainIdx];
+            final nxt = route[(trainIdx + 1).clamp(0, route.length - 1)];
+            double pos = cur.distance.toDouble();
+            if (departed) pos += (nxt.distance - cur.distance) * p;
+            final span = (route[nextHaltIdx < route.length ? nextHaltIdx : route.length - 1].distance - station.distance).toDouble();
+            if (span > 0) expanderFraction = ((pos - station.distance) / span).clamp(0.0, 1.0);
+          }
+        }
         
         // Add the Expander button
-        rows.add(_buildExpander(context, station.stationCode, intermediates.length, isExpanded, isLast: isLastHalt && !isExpanded, isPassed: isExpanderPassed));
+        rows.add(_buildExpander(context, station.stationCode, intermediates.length, isExpanded, isLast: isLastHalt && !isExpanded, isPassed: isExpanderPassed, greenFraction: expanderFraction));
 
         if (isExpanded) {
           for (int k = 0; k < intermediates.length; k++) {
@@ -169,7 +205,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
     );
   }
 
-  Widget _buildExpander(BuildContext context, String parentHaltCode, int count, bool isExpanded, {required bool isLast, required bool isPassed, bool hasTrainInside = false, Color? trainColor}) {
+  Widget _buildExpander(BuildContext context, String parentHaltCode, int count, bool isExpanded, {required bool isLast, required bool isPassed, double greenFraction = 0.0, bool hasTrainInside = false, Color? trainColor}) {
     final theme = Theme.of(context);
     final border = AppTheme.borderColor(context);
     final lineColor = isPassed ? AppTheme.statusConfirmed : border;
@@ -187,7 +223,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
       child: IntrinsicHeight(
         child: Row(
           children: [
-            const SizedBox(width: 60, child: Center(child: Text('', style: TextStyle(fontSize: 12)))),
+            const SizedBox(width: 64, child: Center(child: Text('', style: TextStyle(fontSize: 12)))),
             SizedBox(
               width: 30,
               child: Stack(
@@ -197,7 +233,20 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                     top: 0,
                     bottom: isLast ? null : 0,
                     height: isLast ? 20 : null, // If last, line goes halfway
-                    child: isPassed ? GlowingLine(width: 3, animation: _glowAnimation, color: isPassed ? AppTheme.statusConfirmed : AppTheme.borderColor(context)) : Container(width: 3, color: isPassed ? AppTheme.statusConfirmed : AppTheme.borderColor(context)),
+                    child: Stack(
+                      alignment: Alignment.topCenter,
+                      children: [
+                        Container(width: 3, color: border),
+                        if (isPassed || greenFraction > 0)
+                          Positioned.fill(
+                            child: FractionallySizedBox(
+                              alignment: Alignment.topCenter,
+                              heightFactor: isPassed ? 1.0 : greenFraction.clamp(0.0, 1.0),
+                              child: GlowingLine(width: 3, animation: _glowAnimation, color: AppTheme.statusConfirmed),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -215,7 +264,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                 ),
               ),
             ),
-            const SizedBox(width: 60),
+            const SizedBox(width: 64),
           ],
         ),
       ),
@@ -239,7 +288,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(width: 60),
+          const SizedBox(width: 64),
           SizedBox(
             width: 30,
             child: Center(child: Container(width: 3, color: orange.withValues(alpha: 0.6))),
@@ -274,7 +323,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                         child: Text(
                           '${st.name} (${st.code})',
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 11.5,
                             color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                             decoration: TextDecoration.lineThrough,
                           ),
@@ -289,7 +338,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
               ),
             ),
           ),
-          const SizedBox(width: 60),
+          const SizedBox(width: 64),
         ],
       ),
     );
@@ -369,7 +418,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
         children: [
           // ARRIVAL TIME
           SizedBox(
-            width: 60,
+            width: 64,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -378,7 +427,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                   Text(
                     _formatTime(station.actualArrival!),
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.bold,
                       color: (station.delayArrival ?? 0) > 0 ? AppTheme.statusCancelled : AppTheme.statusConfirmed,
                     ),
@@ -530,7 +579,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
 
           // DEPARTURE TIME
           SizedBox(
-            width: 60,
+            width: 64,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -539,7 +588,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                   Text(
                     _formatTime(station.actualDeparture!),
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.bold,
                       color: (station.delayDeparture ?? 0) > 0 ? AppTheme.statusCancelled : AppTheme.statusConfirmed,
                     ),

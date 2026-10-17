@@ -34,9 +34,14 @@ class _CoachPositionScreenState extends State<CoachPositionScreen> {
         _coachData = data;
         _isLoading = false;
       });
-    } catch (e) {
+    } on ApiException catch (e) {
       setState(() {
-        _error = e.toString();
+        _error = e.message;
+        _isLoading = false;
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'err_generic'.tr();
         _isLoading = false;
       });
     }

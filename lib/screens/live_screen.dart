@@ -223,11 +223,35 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _errorBanner(String message) {
+    final isOffline = message.toLowerCase().contains('internet') ||
+        message.toLowerCase().contains('wi-fi') ||
+        message.contains('इंटरनेट');
     return Container(
       padding: const EdgeInsets.all(16),
       width: double.infinity,
-      decoration: BoxDecoration(color: AppTheme.statusCancelled.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(16)),
-      child: Text(message, style: const TextStyle(color: AppTheme.statusCancelled, fontWeight: FontWeight.w600)),
+      decoration: BoxDecoration(
+        color: AppTheme.statusCancelled.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isOffline ? Icons.wifi_off_rounded : Icons.info_outline_rounded,
+            color: AppTheme.statusCancelled,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: AppTheme.statusCancelled,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

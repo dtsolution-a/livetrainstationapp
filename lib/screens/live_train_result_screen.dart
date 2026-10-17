@@ -15,6 +15,7 @@ import '../widgets/status_timeline.dart';
 import '../widgets/ad_placeholder.dart';
 import '../widgets/alarm_setup_sheet.dart';
 import '../widgets/active_alarm_info_sheet.dart';
+import '../widgets/location_disclosure_dialog.dart';
 import '../utils/time_formatter.dart';
 import 'package:simple_pip_mode/simple_pip.dart';
 import 'package:simple_pip_mode/pip_widget.dart';
@@ -65,6 +66,11 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     WidgetsBinding.instance.addObserver(this);
     _scheduleNextRefresh();
     WakelockPlus.enable();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        LocationDisclosureDialog.requestWithDisclosure(context);
+      }
+    });
   }
 
   @override
@@ -164,8 +170,8 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
       }
       setState(() => _isRefreshing = false);
 
-      // Always scroll + show tooltip on refresh as requested by user.
-      _timelineKey.currentState?.showRefreshTooltip();
+      // Scroll to current position on refresh (no tooltip).
+      _timelineKey.currentState?.scrollToCurrent();
     }
   }
 
@@ -757,6 +763,8 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     }
 
     String statusText = 'Location unknown';
+
+    bool isArrivedStatus = false;
     bool isLate = false;
     String delayText = '';
     Color delayColor = AppTheme.statusConfirmed;
@@ -807,8 +815,9 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
             double kmLeft = nextStation.distance - exactCurrentDistance;
             if (kmLeft <= 0.3) {
               statusText = 'arrived_station'.tr(args: [nextStation.stationName]);
+              isArrivedStatus = true;
             } else {
-              statusText = '${kmLeft.toStringAsFixed(1)} km left to reach ${nextStation.stationName}';
+              statusText = 'km_to_station'.tr(namedArgs: {'km': kmLeft.toStringAsFixed(1), 'station': nextStation.stationName});
             }
           } else {
             statusText = 'departed_from'.tr(args: [currentStation.stationName]);
@@ -819,8 +828,12 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
           statusText = 'not_started_from'.tr(args: [currentStation.stationName]);
         } else if (currentStation.stationCode == _currentData.route[_currentData.lastRunIndex].stationCode) {
           statusText = 'reached_destination'.tr();
+        } else if (currentLoc.status == 'at-station') {
+          statusText = 'at_station_named'.tr(args: [currentStation.stationName]);
+          isArrivedStatus = true;
         } else {
           statusText = 'arrived_station'.tr(args: [currentStation.stationName]);
+          isArrivedStatus = true;
         }
       } else {
         if (nextStation != null) {
@@ -859,6 +872,14 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_currentStatusText != statusText && mounted) {
         setState(() => _currentStatusText = statusText);
+      }
+      
+      // Trigger tooltip ONLY ONCE when train arrives at a station
+      if (isArrivedStatus) {
+        if (_lastArrivedStationName != statusText) {
+          _lastArrivedStationName = statusText;
+          _timelineKey.currentState?.showRefreshTooltip();
+        }
       }
     });
 
@@ -992,11 +1013,19 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
                                 text: TextSpan(
                                   style: const TextStyle(fontSize: 11, color: Colors.white70),
                                   children: [
-                                    TextSpan(text: '${(destStation.distance - exactCurrentDistance).clamp(0.0, 9999.0).toStringAsFixed(0)} km left to reach '),
-                                    TextSpan(
-                                      text: destStation.stationName,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                                    ),
+                                    if (context.locale.languageCode == 'hi') ...[
+                                      TextSpan(
+                                        text: destStation.stationName,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                                      ),
+                                      TextSpan(text: ' आने में ${(destStation.distance - exactCurrentDistance).clamp(0.0, 9999.0).toStringAsFixed(0)} k.m.'),
+                                    ] else ...[
+                                      TextSpan(text: '${(destStation.distance - exactCurrentDistance).clamp(0.0, 9999.0).toStringAsFixed(0)} Km to '),
+                                      TextSpan(
+                                        text: destStation.stationName,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                                      ),
+                                    ],
                                   ],
                                 ),
                                 maxLines: 1,

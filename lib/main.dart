@@ -204,11 +204,8 @@ class _RailSathiAppState extends State<RailSathiApp> {
   }
 
   Future<void> _requestPermissionsOnStartup() async {
-    // Request basic permissions sequentially to ensure smooth prompt flow
-    await Permission.notification.request();
-    // "While using the app" is enough; "Allow all the time" is only asked when
-    // the user enables the lock-screen option in Profile.
-    await Permission.location.request();
+    // Permissions (location, overlay, notification) are requested contextually
+    // when the user accesses those features, not on app startup.
     await LockScreenService.instance.applySaved();
   }
 

@@ -114,11 +114,36 @@ class _SearchScreenState extends State<SearchScreen> {
             Consumer<SearchProvider>(
               builder: (ctx, provider, child) {
                 if (provider.error != null) {
+                  final msg = provider.error!;
+                  final isOffline = msg.toLowerCase().contains('internet') ||
+                      msg.toLowerCase().contains('wi-fi') ||
+                      msg.contains('इंटरनेट');
                   return Container(
                     padding: const EdgeInsets.all(16),
                     width: double.infinity,
-                    decoration: BoxDecoration(color: AppTheme.statusCancelled.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(16)),
-                    child: Text(provider.error!, style: const TextStyle(color: AppTheme.statusCancelled, fontWeight: FontWeight.w600)),
+                    decoration: BoxDecoration(
+                      color: AppTheme.statusCancelled.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isOffline ? Icons.wifi_off_rounded : Icons.info_outline_rounded,
+                          color: AppTheme.statusCancelled,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            msg,
+                            style: const TextStyle(
+                              color: AppTheme.statusCancelled,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   );
                 }
                 return const SizedBox();

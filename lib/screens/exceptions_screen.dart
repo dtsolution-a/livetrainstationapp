@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../services/api_service.dart';
 import '../models/train_exception.dart';
@@ -46,10 +46,17 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> with SingleTickerPr
           _isLoading = false;
         });
       }
-    } catch (e) {
+    } on ApiException catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = e.message;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'err_generic'.tr();
           _isLoading = false;
         });
       }

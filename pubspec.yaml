@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.12.2
@@ -31,8 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   provider: ^6.1.5+1
   http: ^1.6.0
@@ -56,6 +54,8 @@ dependencies:
   share_plus: ^13.3.0
   easy_localization: ^3.0.8
   wakelock_plus: ^1.8.0
+  url_launcher: ^6.3.3
+  package_info_plus: ^10.2.2
 dependency_overrides:
   objective_c:
     path: ./dummy_objective_c
@@ -64,20 +64,17 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  # The "flutter_lints" package below contains a set of recommended lints to
-  # encourage good coding practices. The lint set provided by the package is
-  # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
+
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.13.1
 
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/images/asw_padded.png"
-  adaptive_icon_background: "#34908B"
-  adaptive_icon_foreground: "assets/images/asw_padded.png"
+  remove_alpha_ios: true
+  image_path: "assets/images/app_icon.png"
+  adaptive_icon_background: "#13435D"
+  adaptive_icon_foreground: "assets/images/app_icon_fg.png"
   min_sdk_android: 21
 
 # For information on the generic Dart part of this file, see the

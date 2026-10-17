@@ -6,6 +6,7 @@ import '../models/live_status.dart';
 import '../providers/alarm_provider.dart';
 import '../services/alarm_service.dart';
 import '../services/gps_tracking_service.dart';
+import 'location_disclosure_dialog.dart';
 
 class AlarmSetupSheet extends StatefulWidget {
   final LiveStatus liveStatus;
@@ -67,7 +68,7 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
   }
 
   Future<void> _requestLocation() async {
-    final granted = await _gpsTrackingService.requestLocationPermission();
+    final granted = await LocationDisclosureDialog.requestWithDisclosure(context);
     if (mounted) setState(() => _locationGranted = granted);
   }
 
@@ -78,6 +79,11 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
     } catch (_) {
       // Ignore — this is a best-effort reliability nudge, not a hard gate.
     }
+    try {
+      if (!await Permission.notification.isGranted) {
+        await Permission.notification.request();
+      }
+    } catch (_) {}
   }
 
   /// Average km/min for the whole journey, derived from the cached
@@ -109,6 +115,13 @@ class _AlarmSetupSheetState extends State<AlarmSetupSheet> {
   Future<void> _saveAlarm() async {
     if (_selectedStation == null || _saving) return;
 
+    try {
+      if (!await Permission.notification.isGranted) {
+        await Permission.notification.request();
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
     final alarmProvider = context.read<AlarmProvider>();
     if (alarmProvider.isActive && alarmProvider.trainNo != widget.trainNumber) {
       final replace = await showDialog<bool>(

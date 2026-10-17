@@ -10,9 +10,11 @@ import '../models/user_profile.dart';
 import '../providers/alarm_provider.dart';
 import '../services/profile_service.dart';
 import '../services/history_service.dart';
+import '../services/lock_screen_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/active_alarm_card.dart';
 import '../widgets/ad_placeholder.dart';
+import '../widgets/location_disclosure_dialog.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
 import '../widgets/search_sheets.dart';
@@ -41,10 +43,30 @@ class _HomeScreenState extends State<HomeScreen> {
   final _profileService = ProfileService();
   final _historyService = HistoryService();
   UserProfile? _profile;
+  bool _showOverLock = false;
+
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    LockScreenService.instance.isEnabled().then((v) {
+      if (mounted) setState(() => _showOverLock = v);
+    });
+  }
+
+  Future<void> _toggleLockScreen(bool value) async {
+    if (value) {
+      final agreed = await LocationDisclosureDialog.showOverlayDisclosure(context);
+      if (!agreed || !mounted) return;
+    }
+    final ok = await LockScreenService.instance.setEnabled(value);
+    if (!mounted) return;
+    setState(() => _showOverLock = ok ? value : false);
+    if (value && !ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('overlay_permission_denied'.tr())),
+      );
+    }
   }
 
   Future<void> _loadProfile() async {
@@ -128,17 +150,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
+                        Expanded(
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  _greeting,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: theme.colorScheme.primary,
-                                    fontWeight: FontWeight.w600,
+                                Flexible(
+                                  child: Text(
+                                    _greeting,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -156,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             color: theme.colorScheme.primary,
                                           ),
                                         ),
-                                        const SizedBox(width: 12),
+                                        const SizedBox(width: 5),
                                         GestureDetector(
                                           onTap: () {
                                             if (context.locale.languageCode == 'en') {
@@ -165,10 +192,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                               context.setLocale(const Locale('en'));
                                             }
                                           },
-                                          child: Icon(
-                                            Icons.translate_rounded,
-                                            size: 20,
-                                            color: theme.colorScheme.primary,
+                                          child: Image.asset(
+                                            'assets/images/translate_icon.png',
+                                            width: 30,
+                                            height: 28,
+                                            fit: BoxFit.contain,
                                           ),
                                         ),
                                       ],
@@ -183,38 +211,44 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: theme.textTheme.displayMedium,
                             ),
                             const SizedBox(height: 10),
-                            // Small Pill Button
-                            GestureDetector(
-                              onTap: () => _navigate(2, mode: 'train'),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary, // Darker color
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'live_train_tracking'.tr(),
+                            // Over-lock-screen toggle
+                            Container(
+                              padding: const EdgeInsets.only(left: 12, right: 2),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.screen_lock_portrait_rounded, size: 16, color: theme.colorScheme.primary),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'show_over_lock_screen'.tr(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.labelMedium?.copyWith(
-                                        color: isDark ? AppTheme.darkBackground : Colors.white,
+                                        color: theme.colorScheme.primary,
                                         fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      Icons.arrow_outward_rounded,
-                                      color: isDark ? AppTheme.darkBackground : Colors.white,
-                                      size: 14,
+                                  ),
+                                  Transform.scale(
+                                    scale: 0.75,
+                                    child: Switch(
+                                      value: _showOverLock,
+                                      onChanged: _toggleLockScreen,
+                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
+                        ),
+                        const SizedBox(width: 8),
                         GestureDetector(
                           onTap: () => _navigate(4),
                           child: Image.asset(

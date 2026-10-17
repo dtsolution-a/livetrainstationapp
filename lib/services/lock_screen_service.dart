@@ -13,20 +13,27 @@ class LockScreenService {
 
   Future<bool> isEnabled() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_prefKey) ?? false;
+    final saved = prefs.getBool(_prefKey) ?? false;
+    if (!saved) return false;
+    return await Permission.systemAlertWindow.isGranted;
   }
 
   /// Re-applies the saved choice to the Activity (call on app start).
   Future<void> applySaved() async => _apply(await isEnabled());
 
-  /// Turning it on needs "Allow all the time" location so the app can keep
-  /// tracking while the screen is off; returns whether the change took effect.
+  /// Turning it on requests "Display over other apps" (SYSTEM_ALERT_WINDOW)
+  /// so the app can appear over the lock screen; returns whether enabled.
   Future<bool> setEnabled(bool value) async {
-    if (value && !await Permission.locationAlways.isGranted) {
-      if (!await Permission.location.isGranted) {
-        if (!(await Permission.location.request()).isGranted) return false;
+    if (value && !await Permission.systemAlertWindow.isGranted) {
+      final sw = Stopwatch()..start();
+      final status = await Permission.systemAlertWindow.request();
+      sw.stop();
+      if (!status.isGranted) {
+        if (sw.elapsedMilliseconds < 400) {
+          await openAppSettings();
+        }
+        if (!await Permission.systemAlertWindow.isGranted) return false;
       }
-      if (!(await Permission.locationAlways.request()).isGranted) return false;
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefKey, value);

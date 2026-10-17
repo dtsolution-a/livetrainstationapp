@@ -35,7 +35,7 @@ class PnrProvider with ChangeNotifier {
       await _historyService.addPnr(pnr);
       return _pnrData;
     } on ApiException catch (e) {
-      _error = 'err_pnr_correct'.tr();
+      _error = e.isNetworkError ? e.message : 'err_pnr_correct'.tr();
       return null;
     } catch (e) {
       _error = 'err_pnr_correct'.tr();

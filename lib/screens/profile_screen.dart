@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../utils/l10n.dart';
 import 'dart:io';
 
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../services/history_service.dart';
-import '../services/lock_screen_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_card.dart';
 import '../providers/theme_provider.dart';
@@ -23,38 +23,11 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _profileService = ProfileService();
   UserProfile? _profile;
-  bool _showOverLock = false;
 
   @override
   void initState() {
     super.initState();
     _load();
-    LockScreenService.instance.isEnabled().then((v) {
-      if (mounted) setState(() => _showOverLock = v);
-    });
-  }
-
-  Future<void> _toggleLockScreen(bool value) async {
-    if (value) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('show_over_lock_screen'.tr()),
-          content: Text('lock_screen_needs_location'.tr()),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('continue_btn'.tr())),
-          ],
-        ),
-      );
-      if (go != true) return;
-    }
-    final ok = await LockScreenService.instance.setEnabled(value);
-    if (!mounted) return;
-    setState(() => _showOverLock = ok ? value : false);
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('lock_screen_location_denied'.tr())));
-    }
   }
 
   Future<void> _load() async {
@@ -225,7 +198,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
-                            child: Icon(Icons.language_rounded, color: theme.colorScheme.onSurface, size: 20),
+                            child: Image.asset(
+                              'assets/images/translate_icon.png',
+                              width: 20,
+                              height: 20,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -333,37 +311,117 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }),
                   ),
                   const SizedBox(height: 32),
-                  Text('settings'.tr(), style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 16),
-                  PremiumCard(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.zero,
-                    child: SwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                      secondary: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.screen_lock_portrait_rounded, color: theme.colorScheme.onSurface, size: 20),
-                      ),
-                      title: Text('show_over_lock_screen'.tr(), style: theme.textTheme.titleMedium),
-                      value: _showOverLock,
-                      onChanged: _toggleLockScreen,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
                   Text('about'.tr(), style: theme.textTheme.titleLarge),
                   const SizedBox(height: 16),
-                  _settingsTile(context, icon: Icons.info_outline_rounded, label: 'app_version'.tr(), onTap: null),
+                  _settingsTile(
+                    context,
+                    icon: Icons.info_outline_rounded,
+                    label: 'about_app'.tr(),
+                    onTap: () => _showAboutAppDialog(context),
+                  ),
+                  _settingsTile(
+                    context,
+                    icon: Icons.privacy_tip_outlined,
+                    label: 'privacy_policy'.tr(),
+                    onTap: _openPrivacyPolicy,
+                  ),
+                  _settingsTile(
+                    context,
+                    icon: Icons.verified_outlined,
+                    label: 'app_version'.tr(),
+                    trailingText: '1.0.0',
+                    onTap: null,
+                  ),
                 ],
               ),
             ),
     );
   }
 
-  Widget _settingsTile(BuildContext context, {required IconData icon, required String label, VoidCallback? onTap, bool danger = false}) {
+  Future<void> _openPrivacyPolicy() async {
+    final uri = Uri.parse(
+      'https://sites.google.com/view/livetrainstation/home?pli=1&authuser=0',
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  void _showAboutAppDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/images/app_icon.png',
+                width: 44,
+                height: 44,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'app_title'.tr(),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '${'app_version'.tr()}: 1.0.0',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.mutedColor(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'about_app_desc'.tr(),
+          style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _openPrivacyPolicy();
+            },
+            child: Text('privacy_policy'.tr()),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.colorScheme.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text('done'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _settingsTile(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    VoidCallback? onTap,
+    String? trailingText,
+    bool danger = false,
+  }) {
     final theme = Theme.of(context);
     final color = danger ? AppTheme.statusCancelled : theme.colorScheme.onSurface;
 
@@ -382,7 +440,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Icon(icon, color: color, size: 20),
         ),
         title: Text(label, style: theme.textTheme.titleMedium?.copyWith(color: color)),
-        trailing: onTap != null ? Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.mutedColor(context)) : null,
+        trailing: trailingText != null
+            ? Text(
+                trailingText,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.mutedColor(context),
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : (onTap != null
+                ? Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.mutedColor(context))
+                : null),
       ),
     );
   }

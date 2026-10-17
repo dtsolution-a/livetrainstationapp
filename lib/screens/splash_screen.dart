@@ -1,10 +1,15 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
-import '../theme/app_theme.dart';
+import '../services/api_service.dart';
+import '../services/app_update_service.dart';
+import '../models/app_update_info.dart';
+import '../widgets/update_alert_dialog.dart';
 import '../main.dart' as import_main;
 
 class SplashScreen extends StatefulWidget {
@@ -45,30 +50,58 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     );
 
     _controller.forward();
+    _initAppAndNavigate();
+  }
 
-    // Navigate to the appropriate screen after a short delay
-    Future.delayed(const Duration(milliseconds: 2500), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 600),
-          pageBuilder: (context, animation, secondaryAnimation) => FadeTransition(
-            opacity: animation,
-            child: widget.startOnboarded
-                ? const HomeScreen()
-                : OnboardingScreen(onDone: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const HomeScreen()),
-                    );
-                  }),
-          ),
-        ),
+  Future<void> _initAppAndNavigate() async {
+    final api = context.read<ApiService>();
+    final splashDelay = Future.delayed(const Duration(milliseconds: 2200));
+
+    // Check for updates in the background during splash animation
+    PackageInfo? packageInfo;
+    AppUpdateInfo? updateInfo;
+    try {
+      packageInfo = await PackageInfo.fromPlatform();
+      updateInfo = await AppUpdateService.instance.checkForUpdate(api);
+    } catch (_) {}
+
+    await splashDelay;
+    if (!mounted) return;
+
+    if (updateInfo != null) {
+      // If there is an update, show the Update Alert Dialog
+      UpdateAlertDialog.show(
+        context: context,
+        updateInfo: updateInfo,
+        currentVersion: packageInfo?.version ?? '1.0.0',
+        onDismiss: () => _proceedToNextScreen(),
       );
-      
-      // Process any alarm that triggered the app launch
-      import_main.handleNotificationPayload(import_main.pendingAlarmPayload);
-      import_main.pendingAlarmPayload = null;
-    });
+    } else {
+      _proceedToNextScreen();
+    }
+  }
+
+  void _proceedToNextScreen() {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 600),
+        pageBuilder: (context, animation, secondaryAnimation) => FadeTransition(
+          opacity: animation,
+          child: widget.startOnboarded
+              ? const HomeScreen()
+              : OnboardingScreen(onDone: () {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const HomeScreen()),
+                  );
+                }),
+        ),
+      ),
+    );
+
+    // Process any alarm that triggered the app launch
+    import_main.handleNotificationPayload(import_main.pendingAlarmPayload);
+    import_main.pendingAlarmPayload = null;
   }
 
   @override
@@ -99,27 +132,25 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // New rounded app logo
                     Container(
-                      width: 140,
-                      height: 140,
-                      decoration: const BoxDecoration(
-                        color: AppTheme.deepTeal,
-                        shape: BoxShape.circle,
-                        boxShadow: [
+                      width: 130,
+                      height: 130,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: const [
                           BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 20,
+                            color: Colors.black26,
+                            blurRadius: 24,
                             offset: Offset(0, 10),
                           ),
                         ],
                       ),
-                      child: ClipOval(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Image.asset(
-                            'assets/images/asw_padded.png',
-                            fit: BoxFit.contain,
-                          ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(30),
+                        child: Image.asset(
+                          'assets/images/app_icon.png',
+                          fit: BoxFit.cover,
                         ),
                       ),
                     ),
@@ -137,7 +168,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     Text(
                       'splash_tagline'.tr(),
                       style: GoogleFonts.nunito(
-                        color: textColor.withOpacity(0.8),
+                        color: textColor.withValues(alpha: 0.8),
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
                       ),
