@@ -346,5 +346,14 @@
   "pnr_st_can": "Cancelled",
   "pnr_st_rac": "RAC",
   "pnr_st_wl": "Waiting List",
-  "fill_one_field": "Please fill at least one field"
+  "fill_one_field": "Please fill at least one field",
+  "share_on_time": "On time",
+  "share_late_min": "{} min late",
+  "share_late_h": "{}h late",
+  "share_late_h_m": "{}h {}m late",
+  "share_next": "Next stop: {} at {} ({} km away)",
+  "share_dest": "Destination: {} · ETA {}",
+  "share_progress": "{} of {} km covered · {} km to go ({}%)",
+  "share_updated": "Updated {}",
+  "share_track": "Track live:"
 }

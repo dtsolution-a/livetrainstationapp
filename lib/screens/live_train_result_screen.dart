@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../utils/l10n.dart';
+import '../utils/share_text.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -644,8 +645,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
           ),
           GestureDetector(
             onTap: () {
-              final text = 'Track ${_currentData.trainNumber} \u00B7 ${_currentData.trainName} live on Live Train Station!\nCurrently: ${_currentStatusText}';
-              Share.share(text);
+              Share.share(LiveShareText.build(_currentData, statusText: _currentStatusText));
             },
             child: Padding(
               padding: const EdgeInsets.fromLTRB(6, 4, 8, 4),

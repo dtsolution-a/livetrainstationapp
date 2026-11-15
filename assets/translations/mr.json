@@ -346,5 +346,14 @@
   "pnr_st_can": "रद्द",
   "pnr_st_rac": "RAC",
   "pnr_st_wl": "वेटिंग",
-  "fill_one_field": "कृपया किमान एक फील्ड भरा"
+  "fill_one_field": "कृपया किमान एक फील्ड भरा",
+  "share_on_time": "वेळेवर",
+  "share_late_min": "{} मिनिटे उशीर",
+  "share_late_h": "{} तास उशीर",
+  "share_late_h_m": "{} तास {} मिनिटे उशीर",
+  "share_next": "पुढचे स्टेशन: {} · {} ({} किमी दूर)",
+  "share_dest": "गंतव्य स्थान: {} · अंदाजे पोहोच {}",
+  "share_progress": "{} / {} किमी पूर्ण · {} किमी बाकी ({}%)",
+  "share_updated": "अपडेट: {}",
+  "share_track": "लाइव्ह ट्रॅक करा:"
 }
