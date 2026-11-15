@@ -27,6 +27,7 @@ import 'services/station_lookup_service.dart';
 import 'screens/alarm_trigger_screen.dart';
 import 'screens/splash_screen.dart';
 import 'utils/app_languages.dart';
+import 'services/deep_link_service.dart';
 import 'utils/name_localizer.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
@@ -123,6 +124,8 @@ void main() async {
   } catch (e) {
     debugPrint('AlarmService init error: $e');
   }
+
+  await DeepLinkService.instance.init();
 
   runApp(
     EasyLocalization(

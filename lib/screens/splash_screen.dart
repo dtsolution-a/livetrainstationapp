@@ -8,6 +8,7 @@ import 'home_screen.dart';
 import 'onboarding_screen.dart';
 import '../services/api_service.dart';
 import '../services/app_update_service.dart';
+import '../services/deep_link_service.dart';
 import '../models/app_update_info.dart';
 import '../widgets/update_alert_dialog.dart';
 import '../main.dart' as import_main;
@@ -94,6 +95,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   Navigator.of(context).pushReplacement(
                     MaterialPageRoute(builder: (_) => const HomeScreen()),
                   );
+                  DeepLinkService.instance.markReady();
                 }),
         ),
       ),
@@ -102,6 +104,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     // Process any alarm that triggered the app launch
     import_main.handleNotificationPayload(import_main.pendingAlarmPayload);
     import_main.pendingAlarmPayload = null;
+
+    // A shared tracking link that launched the app opens on top of Home.
+    // (A first-time user sees onboarding first; its onDone releases the link.)
+    if (widget.startOnboarded) DeepLinkService.instance.markReady();
   }
 
   @override

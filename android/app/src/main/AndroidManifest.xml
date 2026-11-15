@@ -43,6 +43,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Shared live-tracking links (https://livetrainstation.com/live?train=...) open here when the app is installed. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="livetrainstation.com" android:pathPrefix="/live"/>
+                <data android:scheme="https" android:host="www.livetrainstation.com" android:pathPrefix="/live"/>
+            </intent-filter>
         </activity>
 
         <!-- flutter_background_service — MUST declare foregroundServiceType on Android 14+ (API 34+).
