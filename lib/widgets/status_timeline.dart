@@ -535,13 +535,13 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Text('${station.distance} km', style: TextStyle(fontSize: 11, color: muted)),
+                          Text('${station.distance} ${'km'.tr()}', style: TextStyle(fontSize: 11, color: muted)),
                           if (station.platform != null && station.platform!.isNotEmpty && station.platform != '""') ...[
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                               decoration: BoxDecoration(color: border.withOpacity( 0.3), borderRadius: BorderRadius.circular(4)),
-                              child: Text('PF ${station.platform}', style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.bold)),
+                              child: Text('pf_n'.tr(args: ['${station.platform}']), style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.bold)),
                             ),
                           ]
                         ],
@@ -567,7 +567,7 @@ class StatusTimelineState extends State<StatusTimeline> with TickerProviderState
                           children: [
                             Text(widget.tooltipText!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
                             const SizedBox(height: 2),
-                            Text('Updated just now', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11)),
+                            Text('updated_just_now'.tr(), style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11)),
                           ],
                         ),
                       ),

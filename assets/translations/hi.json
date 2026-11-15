@@ -345,5 +345,6 @@
   "pnr_st_cnf": "कन्फर्म",
   "pnr_st_can": "रद्द",
   "pnr_st_rac": "RAC",
-  "pnr_st_wl": "वेटिंग"
+  "pnr_st_wl": "वेटिंग",
+  "fill_one_field": "कृपया कम से कम एक फ़ील्ड भरें"
 }

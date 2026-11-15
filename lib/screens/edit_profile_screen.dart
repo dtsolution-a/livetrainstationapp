@@ -53,7 +53,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     if (name.isEmpty && email.isEmpty && phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill at least one field')),
+        SnackBar(content: Text('fill_one_field'.tr())),
       );
       return;
     }

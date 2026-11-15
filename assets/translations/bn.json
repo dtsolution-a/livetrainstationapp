@@ -345,5 +345,6 @@
   "pnr_st_cnf": "কনফার্ম",
   "pnr_st_can": "বাতিল",
   "pnr_st_rac": "RAC",
-  "pnr_st_wl": "ওয়েটিং"
+  "pnr_st_wl": "ওয়েটিং",
+  "fill_one_field": "অনুগ্রহ করে অন্তত একটি ঘর পূরণ করুন"
 }

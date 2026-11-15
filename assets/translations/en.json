@@ -345,5 +345,6 @@
   "pnr_st_cnf": "Confirmed",
   "pnr_st_can": "Cancelled",
   "pnr_st_rac": "RAC",
-  "pnr_st_wl": "Waiting List"
+  "pnr_st_wl": "Waiting List",
+  "fill_one_field": "Please fill at least one field"
 }

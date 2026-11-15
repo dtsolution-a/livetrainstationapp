@@ -221,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Flexible(
                                     child: Text(
                                       'show_over_lock_screen'.tr(),
-                                      maxLines: 1,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.labelMedium?.copyWith(
                                         color: theme.colorScheme.primary,

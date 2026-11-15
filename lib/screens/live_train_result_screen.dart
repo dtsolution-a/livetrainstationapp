@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import '../utils/l10n.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -410,7 +411,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
     try {
       final dt = DateTime.parse(iso).toLocal();
       final h = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
-      return '$h:${dt.minute.toString().padLeft(2, '0')} ${dt.hour >= 12 ? 'PM' : 'AM'}';
+      return '$h:${dt.minute.toString().padLeft(2, '0')} ${L10n.amPm(dt.hour).toUpperCase()}';
     } catch (_) {
       return iso;
     }
@@ -687,12 +688,8 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
         final dayOfJourney = dayDiff >= 0 ? dayDiff + 1 : 1;
         
         final days = ['mon_short'.tr(), 'tue_short'.tr(), 'wed_short'.tr(), 'thu_short'.tr(), 'fri_short'.tr(), 'sat_short'.tr(), 'sun_short'.tr()];
-        const months = [
-          'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-        ];
         
-        dateStr = 'Day $dayOfJourney - ${months[displayDt.month - 1]} ${displayDt.day}, ${days[displayDt.weekday - 1]}';
+        dateStr = '${'day_n'.tr(args: ['$dayOfJourney'])} - ${L10n.month(displayDt.month)} ${displayDt.day}, ${days[displayDt.weekday - 1]}';
       } catch (_) {}
     }
 
@@ -855,15 +852,13 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
       if (d > 0) {
         isLate = true;
         if (d >= 60) {
-          final h = d ~/ 60;
-          final m = d % 60;
-          delayText = '${h}h ${m > 0 ? '${m}m ' : ''}LATE';
+          delayText = L10n.late(d);
           delayColor = AppTheme.statusCancelled;
         } else if (d > 30) {
-          delayText = '${d}M LATE';
+          delayText = L10n.late(d);
           delayColor = Colors.orange;
         } else {
-          delayText = '${d}M LATE';
+          delayText = L10n.late(d);
           delayColor = AppTheme.statusConfirmed;
         }
       }
@@ -962,7 +957,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'NEXT STOP',
+                          'next_stop'.tr(),
                           style: TextStyle(
                             fontSize: 9,
                             letterSpacing: 0.5,
@@ -982,7 +977,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${(nextHaltStation.distance - exactCurrentDistance).clamp(0.0, 9999.0).toStringAsFixed(1)} km   ${TimeFormatter.format12Hour(nextHaltStation.actualArrival?.isNotEmpty == true ? nextHaltStation.actualArrival! : nextHaltStation.scheduledArrival!)}',
+                          '${(nextHaltStation.distance - exactCurrentDistance).clamp(0.0, 9999.0).toStringAsFixed(1)} ${'km'.tr()}   ${TimeFormatter.format12Hour(nextHaltStation.actualArrival?.isNotEmpty == true ? nextHaltStation.actualArrival! : nextHaltStation.scheduledArrival!)}',
                           style: const TextStyle(
                             fontSize: 11, 
                             color: Colors.white70, 
@@ -1047,7 +1042,7 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
                               text: TextSpan(
                                 style: const TextStyle(fontSize: 11, color: Colors.white70),
                                 children: [
-                                  const TextSpan(text: 'ETA: '),
+                                  TextSpan(text: '${'eta'.tr()}: '),
                                   TextSpan(
                                     text: TimeFormatter.format12Hour(destStation.actualArrival?.isNotEmpty == true ? destStation.actualArrival! : destStation.scheduledArrival!),
                                     style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
