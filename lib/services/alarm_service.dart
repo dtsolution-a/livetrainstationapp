@@ -54,30 +54,125 @@ Duration _smartPollingInterval(double remainingKm) {
 /// Text for notifications posted from the alarm's background isolate. That
 /// isolate has no BuildContext or EasyLocalization, so it picks the language
 /// the UI last saved to SharedPreferences ('app_lang') and uses this table.
+/// Unknown languages fall back to English.
 class BgStrings {
   const BgStrings(this.lang);
   final String lang;
-  bool get _hi => lang == 'hi';
 
-  String get title => _hi ? 'स्मार्ट मंज़िल अलार्म' : 'Smart Destination Alarm';
-  String get titleGps =>
-      _hi ? 'स्मार्ट मंज़िल अलार्म (GPS · ऑफ़लाइन)' : 'Smart Destination Alarm (GPS · offline)';
-  String get noData => _hi
-      ? 'ट्रैकिंग रुकी है (नेटवर्क और GPS दोनों नहीं मिले)। दोबारा कोशिश जारी है...'
-      : 'Tracking paused (no network and no GPS fix). Retrying...';
-  String get error =>
-      _hi ? 'ट्रैकिंग रुकी है (त्रुटि)। दोबारा कोशिश होगी...' : 'Tracking paused (error). Will retry...';
-  String get gpsTag => _hi ? ' (GPS अनुमान)' : ' (GPS estimate)';
-  String get stopAction => _hi ? 'अलार्म बंद करें' : 'Stop Alarm';
-  String get fireTitle => _hi ? 'मंज़िल पास आ रही है! 🚨' : 'Destination Approaching! 🚨';
+  // Order: title, titleGps, noData, error, gpsTag, stopAction, fireTitle,
+  // progress template ({t} train, {d} destination, {km}, {gps}),
+  // fire template ({s} station, {km}, {gps}).
+  static const _table = <String, List<String>>{
+    'hi': [
+      'स्मार्ट मंज़िल अलार्म',
+      'स्मार्ट मंज़िल अलार्म (GPS · ऑफ़लाइन)',
+      'ट्रैकिंग रुकी है (नेटवर्क और GPS दोनों नहीं मिले)। दोबारा कोशिश जारी है...',
+      'ट्रैकिंग रुकी है (त्रुटि)। दोबारा कोशिश होगी...',
+      ' (GPS अनुमान)',
+      'अलार्म बंद करें',
+      'मंज़िल पास आ रही है! 🚨',
+      'ट्रेन {t} → {d}: {km} किमी बाकी{gps}',
+      'आपका स्टेशन {s} सिर्फ़ {km} किमी दूर है!{gps}',
+    ],
+    'en': [
+      'Smart Destination Alarm',
+      'Smart Destination Alarm (GPS · offline)',
+      'Tracking paused (no network and no GPS fix). Retrying...',
+      'Tracking paused (error). Will retry...',
+      ' (GPS estimate)',
+      'Stop Alarm',
+      'Destination Approaching! 🚨',
+      'Train {t} → {d}: {km} km remaining{gps}',
+      'Your stop {s} is only {km} km away!{gps}',
+    ],
+    'gu': [
+      'સ્માર્ટ મંઝિલ એલાર્મ',
+      'સ્માર્ટ મંઝિલ એલાર્મ (GPS · ઑફલાઇન)',
+      'ટ્રેકિંગ અટકેલું છે (નેટવર્ક અને GPS બંને મળ્યા નથી). ફરી પ્રયાસ ચાલુ છે...',
+      'ટ્રેકિંગ અટકેલું છે (ભૂલ). ફરી પ્રયાસ થશે...',
+      ' (GPS અંદાજ)',
+      'એલાર્મ બંધ કરો',
+      'મંઝિલ નજીક આવી રહી છે! 🚨',
+      'ટ્રેન {t} → {d}: {km} કિમી બાકી{gps}',
+      'તમારું સ્ટેશન {s} માત્ર {km} કિમી દૂર છે!{gps}',
+    ],
+    'mr': [
+      'स्मार्ट गंतव्य अलार्म',
+      'स्मार्ट गंतव्य अलार्म (GPS · ऑफलाइन)',
+      'ट्रॅकिंग थांबले आहे (नेटवर्क आणि GPS दोन्ही मिळाले नाही). पुन्हा प्रयत्न सुरू आहे...',
+      'ट्रॅकिंग थांबले आहे (त्रुटी). पुन्हा प्रयत्न केला जाईल...',
+      ' (GPS अंदाज)',
+      'अलार्म बंद करा',
+      'गंतव्य स्थान जवळ येत आहे! 🚨',
+      'ट्रेन {t} → {d}: {km} किमी बाकी{gps}',
+      'तुमचे स्टेशन {s} फक्त {km} किमी दूर आहे!{gps}',
+    ],
+    'bn': [
+      'স্মার্ট গন্তব্য অ্যালার্ম',
+      'স্মার্ট গন্তব্য অ্যালার্ম (GPS · অফলাইন)',
+      'ট্র্যাকিং থেমে আছে (নেটওয়ার্ক ও GPS কোনোটাই পাওয়া যায়নি)। আবার চেষ্টা চলছে...',
+      'ট্র্যাকিং থেমে আছে (ত্রুটি)। আবার চেষ্টা করা হবে...',
+      ' (GPS আন্দাজ)',
+      'অ্যালার্ম বন্ধ করুন',
+      'গন্তব্য কাছে আসছে! 🚨',
+      'ট্রেন {t} → {d}: {km} কিমি বাকি{gps}',
+      'আপনার স্টেশন {s} মাত্র {km} কিমি দূরে!{gps}',
+    ],
+    'te': [
+      'స్మార్ట్ గమ్యస్థాన అలారం',
+      'స్మార్ట్ గమ్యస్థాన అలారం (GPS · ఆఫ్‌లైన్)',
+      'ట్రాకింగ్ ఆగింది (నెట్‌వర్క్, GPS రెండూ దొరకలేదు). మళ్లీ ప్రయత్నిస్తున్నాం...',
+      'ట్రాకింగ్ ఆగింది (లోపం). మళ్లీ ప్రయత్నిస్తాం...',
+      ' (GPS అంచనా)',
+      'అలారం ఆపండి',
+      'గమ్యస్థానం దగ్గరపడుతోంది! 🚨',
+      'ట్రైన్ {t} → {d}: {km} కి.మీ మిగిలింది{gps}',
+      'మీ స్టేషన్ {s} కేవలం {km} కి.మీ దూరంలో ఉంది!{gps}',
+    ],
+    'pa': [
+      'ਸਮਾਰਟ ਮੰਜ਼ਿਲ ਅਲਾਰਮ',
+      'ਸਮਾਰਟ ਮੰਜ਼ਿਲ ਅਲਾਰਮ (GPS · ਆਫ਼ਲਾਈਨ)',
+      'ਟਰੈਕਿੰਗ ਰੁਕੀ ਹੋਈ ਹੈ (ਨੈੱਟਵਰਕ ਅਤੇ GPS ਦੋਵੇਂ ਨਹੀਂ ਮਿਲੇ)। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਜਾਰੀ ਹੈ...',
+      'ਟਰੈਕਿੰਗ ਰੁਕੀ ਹੋਈ ਹੈ (ਗੜਬੜ)। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਹੋਵੇਗੀ...',
+      ' (GPS ਅੰਦਾਜ਼ਾ)',
+      'ਅਲਾਰਮ ਬੰਦ ਕਰੋ',
+      'ਮੰਜ਼ਿਲ ਨੇੜੇ ਆ ਰਹੀ ਹੈ! 🚨',
+      'ਟਰੇਨ {t} → {d}: {km} ਕਿ.ਮੀ. ਬਾਕੀ{gps}',
+      'ਤੁਹਾਡਾ ਸਟੇਸ਼ਨ {s} ਸਿਰਫ਼ {km} ਕਿ.ਮੀ. ਦੂਰ ਹੈ!{gps}',
+    ],
+    'or': [
+      'ସ୍ମାର୍ଟ ଗନ୍ତବ୍ୟସ୍ଥଳ ଆଲାରାମ୍',
+      'ସ୍ମାର୍ଟ ଗନ୍ତବ୍ୟସ୍ଥଳ ଆଲାରାମ୍ (GPS · ଅଫଲାଇନ୍)',
+      'ଟ୍ରାକିଂ ବନ୍ଦ ଅଛି (ନେଟୱାର୍କ ଓ GPS ଦୁଇଟିଯାକ ମିଳିଲା ନାହିଁ)। ପୁଣି ଚେଷ୍ଟା ଚାଲିଛି...',
+      'ଟ୍ରାକିଂ ବନ୍ଦ ଅଛି (ତ୍ରୁଟି)। ପୁଣି ଚେଷ୍ଟା କରାଯିବ...',
+      ' (GPS ଅନୁମାନ)',
+      'ଆଲାରାମ୍ ବନ୍ଦ କରନ୍ତୁ',
+      'ଗନ୍ତବ୍ୟସ୍ଥଳ ପାଖେଇ ଆସୁଛି! 🚨',
+      'ଟ୍ରେନ୍ {t} → {d}: {km} କି.ମି. ବାକି{gps}',
+      'ଆପଣଙ୍କ ଷ୍ଟେସନ {s} ମାତ୍ର {km} କି.ମି. ଦୂରରେ!{gps}',
+    ],
+  };
 
-  String progress(String trainNo, String dest, double km, bool gps) => _hi
-      ? 'ट्रेन $trainNo → $dest: ${km.toStringAsFixed(1)} किमी बाकी${gps ? gpsTag : ''}'
-      : 'Train $trainNo → $dest: ${km.toStringAsFixed(1)} km remaining${gps ? gpsTag : ''}';
+  List<String> get _s => _table[lang] ?? _table['en']!;
 
-  String fireBody(String station, double km, bool gps) => _hi
-      ? 'आपका स्टेशन $station सिर्फ़ ${km.toStringAsFixed(1)} किमी दूर है!${gps ? gpsTag : ''}'
-      : 'Your stop $station is only ${km.toStringAsFixed(1)} km away!${gps ? gpsTag : ''}';
+  String get title => _s[0];
+  String get titleGps => _s[1];
+  String get noData => _s[2];
+  String get error => _s[3];
+  String get gpsTag => _s[4];
+  String get stopAction => _s[5];
+  String get fireTitle => _s[6];
+
+  String progress(String trainNo, String dest, double km, bool gps) => _s[7]
+      .replaceAll('{t}', trainNo)
+      .replaceAll('{d}', dest)
+      .replaceAll('{km}', km.toStringAsFixed(1))
+      .replaceAll('{gps}', gps ? gpsTag : '');
+
+  String fireBody(String station, double km, bool gps) => _s[8]
+      .replaceAll('{s}', station)
+      .replaceAll('{km}', km.toStringAsFixed(1))
+      .replaceAll('{gps}', gps ? gpsTag : '');
 }
 
 /// Background service isolate entry point.

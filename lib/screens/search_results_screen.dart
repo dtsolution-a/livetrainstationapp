@@ -87,7 +87,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     if (RegExp(r'[A-Za-z]').hasMatch(runningDays)) {
       
       String displayDays = runningDays;
-      if (context.locale.languageCode == 'hi') {
+      if (context.locale.languageCode != 'en') {
         final Map<String, String> dayMap = {
           'MON': 'mon_short'.tr(),
           'TUE': 'tue_short'.tr(),

@@ -1013,19 +1013,29 @@ class _LiveTrainResultScreenState extends State<LiveTrainResultScreen>
                                 text: TextSpan(
                                   style: const TextStyle(fontSize: 11, color: Colors.white70),
                                   children: [
-                                    if (context.locale.languageCode == 'hi') ...[
-                                      TextSpan(
-                                        text: destStation.stationName,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                                      ),
-                                      TextSpan(text: ' आने में ${(destStation.distance - exactCurrentDistance).clamp(0.0, 9999.0).toStringAsFixed(0)} k.m.'),
-                                    ] else ...[
-                                      TextSpan(text: '${(destStation.distance - exactCurrentDistance).clamp(0.0, 9999.0).toStringAsFixed(0)} Km to '),
-                                      TextSpan(
-                                        text: destStation.stationName,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                                      ),
-                                    ],
+                                    // "{km} Km to {station}" in the active language, with the
+                                    // station name bold wherever the language puts it.
+                                    ...(() {
+                                      const marker = '\u0001';
+                                      final parts = 'km_to_station'
+                                          .tr(namedArgs: {
+                                            'km': (destStation.distance - exactCurrentDistance)
+                                                .clamp(0.0, 9999.0)
+                                                .toStringAsFixed(0),
+                                            'station': marker,
+                                          })
+                                          .split(marker);
+                                      return <InlineSpan>[
+                                        for (var i = 0; i < parts.length; i++) ...[
+                                          if (i > 0)
+                                            TextSpan(
+                                              text: destStation.stationName,
+                                              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                                            ),
+                                          TextSpan(text: parts[i]),
+                                        ],
+                                      ];
+                                    })(),
                                   ],
                                 ),
                                 maxLines: 1,

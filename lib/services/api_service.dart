@@ -11,6 +11,7 @@ import '../models/availability.dart';
 import '../models/fare.dart';
 import '../models/station_board.dart';
 import '../models/train_exception.dart';
+import '../utils/api_messages.dart';
 import 'station_lookup_service.dart';
 
 class ApiException implements Exception {
@@ -45,17 +46,13 @@ class ApiService {
   static const _timeout = Duration(seconds: 15);
   static const baseUrl = 'https://squid-app-plx4l.ondigitalocean.app/api';
 
-  String get _noInternetMessage => currentLang == 'hi'
-      ? 'इंटरनेट कनेक्शन उपलब्ध नहीं है। कृपया अपना Wi-Fi या मोबाइल डेटा जांचें और पुनः प्रयास करें।'
-      : 'No internet connection. Please check your Wi-Fi or mobile data and try again.';
+  ApiMessages get _msg => ApiMessages.of(currentLang);
 
-  String get _timeoutMessage => currentLang == 'hi'
-      ? 'इंटरनेट कनेक्शन धीमा लग रहा है। कृपया अपना नेटवर्क जांचें और पुनः प्रयास करें।'
-      : 'Your internet connection seems slow. Please check your network and try again.';
+  String get _noInternetMessage => _msg.noInternet;
 
-  String get _serviceUnavailableMessage => currentLang == 'hi'
-      ? 'अभी जानकारी प्राप्त नहीं हो पा रही है। कृपया कुछ देर बाद पुनः प्रयास करें।'
-      : 'Unable to fetch details right now. Please try again in a moment.';
+  String get _timeoutMessage => _msg.timeout;
+
+  String get _serviceUnavailableMessage => _msg.unavailable;
 
   String _friendlyErrorMessage(int statusCode, Map<String, dynamic> body) {
     if (statusCode >= 500) {
@@ -98,15 +95,11 @@ class ApiService {
     }
 
     if (lower.contains('train not found') || lower.contains('invalid train')) {
-      return currentLang == 'hi'
-          ? 'इस नंबर की कोई ट्रेन नहीं मिली। कृपया सही ट्रेन नंबर दर्ज करें।'
-          : 'Train not found. Please check the train number and try again.';
+      return _msg.trainNotFound;
     }
 
     if (lower.contains('live') && lower.contains('not available')) {
-      return currentLang == 'hi'
-          ? 'इस ट्रेन का लाइव स्टेटस अभी उपलब्ध नहीं है।'
-          : 'Live status is not available for this train right now.';
+      return _msg.liveUnavailable;
     }
 
     return raw;
