@@ -6,6 +6,7 @@ import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/premium_button.dart';
+import '../widgets/language_picker.dart';
 import '../widgets/premium_text_field.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -66,51 +67,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Spacer(),
+            const SizedBox(height: 16),
             Center(
               child: Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.language_rounded, size: 80, color: theme.colorScheme.primary),
+                child: Icon(Icons.language_rounded, size: 56, color: theme.colorScheme.primary),
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 20),
             Text(
               'Choose your Language\nअपनी भाषा चुनें',
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 48),
-            ElevatedButton(
-              onPressed: () {
-                context.setLocale(const Locale('en'));
-                _submit(isSkip: true);
-              },
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                backgroundColor: theme.colorScheme.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            const SizedBox(height: 24),
+            Expanded(
+              child: LanguageList(
+                selectedCode: '',
+                onSelected: (lang) async {
+                  await context.setLocale(lang.locale);
+                  _submit(isSkip: true);
+                },
               ),
-              child: const Text('English', style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                context.setLocale(const Locale('hi'));
-                _submit(isSkip: true);
-              },
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                backgroundColor: theme.cardColor,
-                side: BorderSide(color: theme.colorScheme.primary, width: 2),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              child: Text('हिन्दी', style: TextStyle(fontSize: 18, color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
-            ),
-            const Spacer(),
           ],
         ),
       ),

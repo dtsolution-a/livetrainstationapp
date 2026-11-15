@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/l10n.dart';
+import '../utils/app_languages.dart';
+import '../widgets/language_picker.dart';
 import 'dart:io';
 
 import '../models/user_profile.dart';
@@ -212,57 +214,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               children: [
                                 Text('language_label'.tr(), style: theme.textTheme.titleMedium),
                                 Text(
-                                  context.locale.languageCode == 'hi' ? 'हिंदी' : 'English',
+                                  AppLanguages.byCode(context.locale.languageCode).nativeName,
                                   style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.mutedColor(context)),
                                 ),
                               ],
                             ),
                           ),
                           GestureDetector(
-                            onTap: () {
-                              final newLocale = context.locale.languageCode == 'en'
-                                  ? const Locale('hi') : const Locale('en');
-                              context.setLocale(newLocale);
-                              setState(() {});
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              width: 56,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                color: context.locale.languageCode == 'hi'
-                                    ? theme.colorScheme.primary
-                                    : Colors.grey.shade300,
-                              ),
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Positioned(
-                                    left: context.locale.languageCode == 'hi' ? 8 : null,
-                                    right: context.locale.languageCode == 'hi' ? null : 8,
-                                    child: Text(
-                                      context.locale.languageCode == 'hi' ? 'अ' : 'A',
-                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                  AnimatedAlign(
-                                    duration: const Duration(milliseconds: 250),
-                                    curve: Curves.easeInOut,
-                                    alignment: context.locale.languageCode == 'hi'
-                                        ? Alignment.centerRight : Alignment.centerLeft,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(3),
-                                      child: Container(
-                                        width: 24,
-                                        height: 24,
-                                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            onTap: () => showLanguageSheet(context),
+                            child: Icon(Icons.chevron_right_rounded, color: AppTheme.mutedColor(context)),
                           ),
                         ],
                       ),

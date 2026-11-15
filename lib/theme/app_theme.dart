@@ -37,7 +37,45 @@ class AppTheme {
   static Color mutedColor(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? darkTextMuted : lightTextMuted;
 
-  static TextTheme _buildTextTheme(Color textColor, Color mutedColor, bool isHindi) {
+  /// Fonts that actually contain the glyphs of each non-Latin script. Without
+  /// these the text would render as empty boxes. Hindi and Marathi share
+  /// Devanagari, which the existing Poppins branch already covers.
+  static TextStyle Function({Color? color, FontWeight? fontWeight, double? fontSize, double? letterSpacing})?
+      _scriptFont(String localeCode) {
+    switch (localeCode) {
+      case 'gu':
+        return GoogleFonts.notoSansGujarati;
+      case 'bn':
+        return GoogleFonts.notoSansBengali;
+      case 'te':
+        return GoogleFonts.notoSansTelugu;
+      case 'pa':
+        return GoogleFonts.notoSansGurmukhi;
+      case 'or':
+        return GoogleFonts.notoSansOriya;
+    }
+    return null;
+  }
+
+  static TextTheme _buildTextTheme(Color textColor, Color mutedColor, bool isHindi, [String localeCode = 'en']) {
+    final script = _scriptFont(localeCode);
+    if (script != null) {
+      TextStyle f(Color c, FontWeight w, double size, [double? ls]) =>
+          script(color: c, fontWeight: w, fontSize: size, letterSpacing: ls);
+      return TextTheme(
+        displayLarge: f(textColor, FontWeight.bold, 32),
+        displayMedium: f(textColor, FontWeight.bold, 28),
+        displaySmall: f(textColor, FontWeight.bold, 24),
+        headlineMedium: f(textColor, FontWeight.w700, 20),
+        headlineSmall: f(textColor, FontWeight.w600, 18),
+        titleLarge: f(textColor, FontWeight.w600, 16),
+        titleMedium: f(textColor, FontWeight.w600, 14),
+        bodyLarge: f(textColor, FontWeight.normal, 16),
+        bodyMedium: f(textColor, FontWeight.normal, 14),
+        bodySmall: f(mutedColor, FontWeight.normal, 12),
+        labelLarge: f(textColor, FontWeight.w700, 14),
+      );
+    }
     if (isHindi) {
       return TextTheme(
         displayLarge: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.bold, fontSize: 32, letterSpacing: -1),
@@ -69,7 +107,7 @@ class AppTheme {
   }
 
   static ThemeData getLightTheme([String localeCode = 'en']) {
-    final isHindi = localeCode == 'hi';
+    final isHindi = localeCode == 'hi' || localeCode == 'mr';
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -85,14 +123,16 @@ class AppTheme {
         onSurface: lightText,
         error: statusCancelled,
       ),
-      textTheme: _buildTextTheme(lightText, lightTextMuted, isHindi),
+      textTheme: _buildTextTheme(lightText, lightTextMuted, isHindi, localeCode),
       appBarTheme: AppBarTheme(
         backgroundColor: lightBackground,
         foregroundColor: lightText,
         elevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: deepTeal),
-        titleTextStyle: isHindi 
+        titleTextStyle: _scriptFont(localeCode) != null
+          ? _scriptFont(localeCode)!(color: lightText, fontSize: 20, fontWeight: FontWeight.w700)
+          : isHindi 
           ? GoogleFonts.poppins(color: lightText, fontSize: 20, fontWeight: FontWeight.w700)
           : GoogleFonts.bricolageGrotesque(color: lightText, fontSize: 20, fontWeight: FontWeight.w700),
       ),
@@ -100,7 +140,7 @@ class AppTheme {
         backgroundColor: lightSurface,
         indicatorColor: mint.withValues(alpha: 0.5),
         labelTextStyle: WidgetStateProperty.all(
-          isHindi ? GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700) : GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
+          _scriptFont(localeCode) != null ? _scriptFont(localeCode)!(fontSize: 12, fontWeight: FontWeight.w700) : isHindi ? GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700) : GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -110,7 +150,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: isHindi ? GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16) : GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
+          textStyle: _scriptFont(localeCode) != null ? _scriptFont(localeCode)!(fontWeight: FontWeight.w700, fontSize: 16) : isHindi ? GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16) : GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -134,7 +174,7 @@ class AppTheme {
   }
 
   static ThemeData getDarkTheme([String localeCode = 'en']) {
-    final isHindi = localeCode == 'hi';
+    final isHindi = localeCode == 'hi' || localeCode == 'mr';
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -150,14 +190,16 @@ class AppTheme {
         onSurface: darkText,
         error: statusCancelled,
       ),
-      textTheme: _buildTextTheme(darkText, darkTextMuted, isHindi),
+      textTheme: _buildTextTheme(darkText, darkTextMuted, isHindi, localeCode),
       appBarTheme: AppBarTheme(
         backgroundColor: darkBackground,
         foregroundColor: darkText,
         elevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: mint),
-        titleTextStyle: isHindi 
+        titleTextStyle: _scriptFont(localeCode) != null
+          ? _scriptFont(localeCode)!(color: darkText, fontSize: 20, fontWeight: FontWeight.w700)
+          : isHindi 
           ? GoogleFonts.poppins(color: darkText, fontSize: 20, fontWeight: FontWeight.w700)
           : GoogleFonts.bricolageGrotesque(color: darkText, fontSize: 20, fontWeight: FontWeight.w700),
       ),
@@ -165,7 +207,7 @@ class AppTheme {
         backgroundColor: darkSurface,
         indicatorColor: deepTeal.withValues(alpha: 0.5),
         labelTextStyle: WidgetStateProperty.all(
-          isHindi ? GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700) : GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
+          _scriptFont(localeCode) != null ? _scriptFont(localeCode)!(fontSize: 12, fontWeight: FontWeight.w700) : isHindi ? GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700) : GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -175,7 +217,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: isHindi ? GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16) : GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
+          textStyle: _scriptFont(localeCode) != null ? _scriptFont(localeCode)!(fontWeight: FontWeight.w700, fontSize: 16) : isHindi ? GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16) : GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

@@ -26,6 +26,7 @@ import 'services/alarm_service.dart';
 import 'services/station_lookup_service.dart';
 import 'screens/alarm_trigger_screen.dart';
 import 'screens/splash_screen.dart';
+import 'utils/app_languages.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
@@ -124,7 +125,7 @@ void main() async {
 
   runApp(
     EasyLocalization(
-      supportedLocales: const [Locale('en'), Locale('hi')],
+      supportedLocales: AppLanguages.supportedLocales,
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
       child: MultiProvider(

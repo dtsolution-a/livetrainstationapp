@@ -26,6 +26,7 @@ import 'search_screen.dart';
 import 'live_screen.dart';
 import 'bookings_screen.dart';
 import 'profile_screen.dart';
+import '../widgets/language_picker.dart';
 
 import '../providers/theme_provider.dart';
 
@@ -185,13 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                         const SizedBox(width: 5),
                                         GestureDetector(
-                                          onTap: () {
-                                            if (context.locale.languageCode == 'en') {
-                                              context.setLocale(const Locale('hi'));
-                                            } else {
-                                              context.setLocale(const Locale('en'));
-                                            }
-                                          },
+                                          onTap: () => showLanguageSheet(context),
                                           child: Image.asset(
                                             'assets/images/translate_icon.png',
                                             width: 30,

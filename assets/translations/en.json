@@ -340,5 +340,6 @@
   "overlay_permission_denied": "'Display over other apps' permission was not granted, so this option stays off.",
   "about_app": "About App",
   "about_app_desc": "Live Train Station (RailSaathi) is your all-in-one Indian Railways travel companion. Track live train running status in real time, check PNR status, explore coach positions & seat layouts, view live station departure boards, check seat availability & fares, and set smart destination wake-up alarms so you never miss your station.",
-  "privacy_policy": "Privacy Policy"
+  "privacy_policy": "Privacy Policy",
+  "coming_soon": "Coming soon"
 }
