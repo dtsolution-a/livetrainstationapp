@@ -80,32 +80,47 @@ void main() async {
   await Hive.openBox('route_history');
   await Hive.openBox('route_cache');
 
-  // Initialize Google Mobile Ads SDK
-  await MobileAds.instance.initialize();
+  // Initialize Google Mobile Ads SDK (non-blocking / fault-tolerant)
+  try {
+    await MobileAds.instance.initialize();
+  } catch (e) {
+    debugPrint('MobileAds init error: $e');
+  }
 
   final hasOnboarded = await ProfileService().hasOnboarded();
 
-  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@drawable/ic_bg_service_small');
-  const InitializationSettings initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
-  
-  await flutterLocalNotificationsPlugin.initialize(
-    settings: initializationSettings,
-    onDidReceiveNotificationResponse: (NotificationResponse response) {
-      if (response.actionId == 'stop_alarm') {
-        AlarmService().stopAlarm();
-      } else {
-        handleNotificationPayload(response.payload);
-      }
-    },
-    onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
-  );
+  try {
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@drawable/ic_bg_service_small');
+    const InitializationSettings initializationSettings =
+        InitializationSettings(android: initializationSettingsAndroid);
 
-  final NotificationAppLaunchDetails? launchDetails = await flutterLocalNotificationsPlugin.getNotificationAppLaunchDetails();
-  if (launchDetails?.didNotificationLaunchApp ?? false) {
-    handleNotificationPayload(launchDetails?.notificationResponse?.payload);
+    await flutterLocalNotificationsPlugin.initialize(
+      settings: initializationSettings,
+      onDidReceiveNotificationResponse: (NotificationResponse response) {
+        if (response.actionId == 'stop_alarm') {
+          AlarmService().stopAlarm();
+        } else {
+          handleNotificationPayload(response.payload);
+        }
+      },
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+    );
+
+    final NotificationAppLaunchDetails? launchDetails =
+        await flutterLocalNotificationsPlugin.getNotificationAppLaunchDetails();
+    if (launchDetails?.didNotificationLaunchApp ?? false) {
+      handleNotificationPayload(launchDetails?.notificationResponse?.payload);
+    }
+  } catch (e) {
+    debugPrint('Notifications init error: $e');
   }
 
-  await AlarmService().initializeService();
+  try {
+    await AlarmService().initializeService();
+  } catch (e) {
+    debugPrint('AlarmService init error: $e');
+  }
 
   runApp(
     EasyLocalization(
