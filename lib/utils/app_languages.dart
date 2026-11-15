@@ -39,7 +39,7 @@ class AppLanguages {
     AppLanguage('mr', 'मराठी', 'Marathi', available: true),
     AppLanguage('bn', 'বাংলা', 'Bengali', available: true),
     AppLanguage('te', 'తెలుగు', 'Telugu', available: true),
-    AppLanguage('pa', 'ਪੰਜਾਬੀ', 'Punjabi'),
+    AppLanguage('pa', 'ਪੰਜਾਬੀ', 'Punjabi', available: true),
     AppLanguage('or', 'ଓଡ଼ିଆ', 'Odia'),
   ];
 
