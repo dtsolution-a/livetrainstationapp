@@ -27,6 +27,7 @@ import 'live_screen.dart';
 import 'bookings_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/language_picker.dart';
+import 'seats_fare_screen.dart';
 
 import '../providers/theme_provider.dart';
 
@@ -320,6 +321,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     _buildQuickCard(context, 'live_train_status'.tr(), Icons.online_prediction_rounded, () => _navigate(2, mode: 'train')),
                     _buildQuickCard(context, 'pnr_status'.tr(), Icons.credit_card_rounded, () => _navigate(3)),
                     _buildQuickCard(context, 'settings'.tr(), Icons.person_rounded, () => _navigate(4)),
+                    _buildQuickCard(context, 'qa_seats'.tr(), Icons.event_seat_rounded, () => _openSeatsFare(0)),
+                    _buildQuickCard(context, 'qa_fare'.tr(), Icons.currency_rupee_rounded, () => _openSeatsFare(1)),
                   ],
                 ),
               ),
@@ -343,6 +346,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return scaffold;
   }
 
+
+  void _openSeatsFare(int tab) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SeatsFareScreen(initialTab: tab)));
+  }
 
   Widget _buildQuickCard(BuildContext context, String label, IconData icon, VoidCallback onTap) {
     final theme = Theme.of(context);

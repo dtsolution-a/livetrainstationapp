@@ -11,6 +11,7 @@ import '../models/availability.dart';
 import '../models/fare.dart';
 import '../models/station_board.dart';
 import '../models/train_exception.dart';
+import '../models/reservation.dart';
 import '../utils/api_messages.dart';
 import 'station_lookup_service.dart';
 
@@ -19,11 +20,18 @@ class ApiException implements Exception {
   final int? statusCode;
   final bool isNetworkError;
 
+  /// Machine-readable error code from the API (e.g. "API:DATA_NOT_AVAILABLE"), if it sent one.
+  final String? code;
+
   ApiException(
     this.message, {
     this.statusCode,
     this.isNetworkError = false,
+    this.code,
   });
+
+  /// The API had no data for this request (wrong class/route/date, or not bookable).
+  bool get isDataNotAvailable => code?.contains('DATA_NOT_AVAILABLE') ?? false;
 
   @override
   String toString() => message;
@@ -45,6 +53,9 @@ class ApiService {
   String currentLang = 'en';
   static const _timeout = Duration(seconds: 15);
   static const baseUrl = 'https://squid-app-plx4l.ondigitalocean.app/api';
+  static const _railRadarBase = 'https://api.railradar.in/v1';
+  // TODO: move RailRadar calls behind the proxy so this key is not shipped in the app.
+  static const _railRadarHeaders = {'Authorization': 'Bearer rg_5175748b73d94b0fa785f5ae5a112435'};
 
   ApiMessages get _msg => ApiMessages.of(currentLang);
 
@@ -59,7 +70,8 @@ class ApiService {
       return _serviceUnavailableMessage;
     }
 
-    final raw = (body['error'] ?? body['message'] ?? '').toString().trim();
+    final err = body['error'];
+    final raw = ((err is Map ? err['message'] : err) ?? body['message'] ?? '').toString().trim();
     if (raw.isEmpty) {
       return _serviceUnavailableMessage;
     }
@@ -126,9 +138,11 @@ class ApiService {
     }
 
     if (response.statusCode != 200 || body['success'] != true) {
+      final err = body['error'];
       throw ApiException(
         _friendlyErrorMessage(response.statusCode, body),
         statusCode: response.statusCode,
+        code: err is Map ? err['code']?.toString() : null,
       );
     }
 
@@ -178,7 +192,7 @@ class ApiService {
     final url = 'https://api.railradar.in/v1/trains/$trainNo/live?$query';
     final body = await _requestJson(
       Uri.parse(url),
-      headers: {'Authorization': 'Bearer rg_5175748b73d94b0fa785f5ae5a112435'},
+      headers: _railRadarHeaders,
     );
 
     final status = LiveStatus.fromJson(body['data'] as Map<String, dynamic>);
@@ -198,6 +212,54 @@ class ApiService {
     } catch (_) {
       return status;
     }
+  }
+
+  String _day(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Name, end stations and the classes the train actually runs.
+  Future<TrainBasics> getTrainBasics(String trainNo) async {
+    final body = await _requestJson(Uri.parse('$_railRadarBase/trains/$trainNo'), headers: _railRadarHeaders);
+    return TrainBasics.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  /// Seat status for the 14 days starting at [date].
+  Future<SeatCalendar> getSeatCalendar({
+    required String trainNo,
+    required String from,
+    required String to,
+    required DateTime date,
+    required String classCode,
+    String quota = 'GN',
+  }) async {
+    final uri = Uri.parse('$_railRadarBase/trains/$trainNo/seats').replace(queryParameters: {
+      'source': from,
+      'destination': to,
+      'journeyDate': _day(date),
+      'classCode': classCode,
+      'quotaCode': quota,
+    });
+    final body = await _requestJson(uri, headers: _railRadarHeaders);
+    return SeatCalendar.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<FareQuote> getFareQuote({
+    required String trainNo,
+    required String from,
+    required String to,
+    required DateTime date,
+    required String classCode,
+    String quota = 'GN',
+  }) async {
+    final uri = Uri.parse('$_railRadarBase/trains/$trainNo/fare').replace(queryParameters: {
+      'source': from,
+      'destination': to,
+      'journeyDate': _day(date),
+      'classCode': classCode,
+      'quotaCode': quota,
+    });
+    final body = await _requestJson(uri, headers: _railRadarHeaders);
+    return FareQuote.fromJson(body['data'] as Map<String, dynamic>);
   }
 
   Future<TrainHistory> getTrainHistory(String trainNo, String date) async {
