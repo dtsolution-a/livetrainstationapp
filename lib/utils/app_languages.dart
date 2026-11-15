@@ -40,7 +40,7 @@ class AppLanguages {
     AppLanguage('bn', 'বাংলা', 'Bengali', available: true),
     AppLanguage('te', 'తెలుగు', 'Telugu', available: true),
     AppLanguage('pa', 'ਪੰਜਾਬੀ', 'Punjabi', available: true),
-    AppLanguage('or', 'ଓଡ଼ିଆ', 'Odia'),
+    AppLanguage('or', 'ଓଡ଼ିଆ', 'Odia', available: true),
   ];
 
   static List<Locale> get supportedLocales =>
