@@ -321,8 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _buildQuickCard(context, 'live_train_status'.tr(), Icons.online_prediction_rounded, () => _navigate(2, mode: 'train')),
                     _buildQuickCard(context, 'pnr_status'.tr(), Icons.credit_card_rounded, () => _navigate(3)),
                     _buildQuickCard(context, 'settings'.tr(), Icons.person_rounded, () => _navigate(4)),
-                    _buildQuickCard(context, 'qa_seats'.tr(), Icons.event_seat_rounded, () => _openSeatsFare(0)),
-                    _buildQuickCard(context, 'qa_fare'.tr(), Icons.currency_rupee_rounded, () => _openSeatsFare(1)),
+                    _buildQuickCard(context, 'seats_fare_title'.tr(), Icons.event_seat_rounded, _openSeatsFare),
                   ],
                 ),
               ),
@@ -347,8 +346,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
 
-  void _openSeatsFare(int tab) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SeatsFareScreen(initialTab: tab)));
+  void _openSeatsFare() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SeatsFareScreen()));
   }
 
   Widget _buildQuickCard(BuildContext context, String label, IconData icon, VoidCallback onTap) {

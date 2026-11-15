@@ -223,6 +223,18 @@ class ApiService {
     return TrainBasics.fromJson(body['data'] as Map<String, dynamic>);
   }
 
+  /// Every train that goes from [from] to [to] (any day; filter by weekday on the caller's side).
+  Future<List<TrainBetween>> getTrainsBetween(String from, String to) async {
+    final body = await _requestJson(Uri.parse('$_railRadarBase/trains/between/$from/$to'), headers: _railRadarHeaders);
+    final data = body['data'];
+    final list = data is Map<String, dynamic> ? data['trains'] : data;
+    return (list as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(TrainBetween.fromJson)
+        .where((t) => t.number.isNotEmpty)
+        .toList();
+  }
+
   /// Seat status for the 14 days starting at [date].
   Future<SeatCalendar> getSeatCalendar({
     required String trainNo,
