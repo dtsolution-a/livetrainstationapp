@@ -1,10 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// One language the app can be shown in.
 ///
-/// [available] is flipped to true only once the matching
-/// `assets/translations/<code>.json` is complete and reviewed. Until then the
-/// language is listed in the picker but cannot be selected (easy_localization
+/// [available] is true once the matching `assets/translations/<code>.json`
+/// exists and is complete; [reviewed] once it has been checked. Until then the
+/// language is listed in the picker but cannot be selected in release builds (easy_localization
 /// throws if a supported locale has no translation file, so unfinished
 /// languages must stay out of [AppLanguages.supportedLocales]).
 class AppLanguage {
@@ -15,9 +16,16 @@ class AppLanguage {
   final String englishName;
   final bool available;
 
-  const AppLanguage(this.code, this.nativeName, this.englishName, {this.available = false});
+  /// A native speaker has signed the translation off. Unreviewed languages are
+  /// loadable (so they can be tested) but only selectable in debug builds.
+  final bool reviewed;
+
+  const AppLanguage(this.code, this.nativeName, this.englishName,
+      {this.available = false, this.reviewed = false});
 
   Locale get locale => Locale(code);
+
+  bool get selectable => available && (reviewed || kDebugMode);
 }
 
 class AppLanguages {
@@ -25,9 +33,9 @@ class AppLanguages {
 
   /// Picker order requested by the product owner.
   static const all = <AppLanguage>[
-    AppLanguage('hi', 'हिन्दी', 'Hindi', available: true),
-    AppLanguage('en', 'English', 'English', available: true),
-    AppLanguage('gu', 'ગુજરાતી', 'Gujarati'),
+    AppLanguage('hi', 'हिन्दी', 'Hindi', available: true, reviewed: true),
+    AppLanguage('en', 'English', 'English', available: true, reviewed: true),
+    AppLanguage('gu', 'ગુજરાતી', 'Gujarati', available: true),
     AppLanguage('mr', 'मराठी', 'Marathi'),
     AppLanguage('bn', 'বাংলা', 'Bengali'),
     AppLanguage('te', 'తెలుగు', 'Telugu'),

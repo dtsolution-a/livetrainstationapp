@@ -28,7 +28,7 @@ class LanguageList extends StatelessWidget {
       itemBuilder: (context, i) {
         final lang = AppLanguages.all[i];
         final selected = lang.code == selectedCode;
-        final enabled = lang.available;
+        final enabled = lang.selectable;
         final primary = theme.colorScheme.primary;
         return Opacity(
           opacity: enabled ? 1 : 0.5,
@@ -59,7 +59,7 @@ class LanguageList extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            enabled ? lang.englishName : '${lang.englishName} · ${'coming_soon'.tr()}',
+                            enabled ? lang.englishName : '${lang.englishName} · ${'lang_coming_soon'.tr()}',
                             style: theme.textTheme.bodySmall,
                           ),
                         ],

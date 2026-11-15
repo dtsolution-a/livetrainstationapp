@@ -220,7 +220,7 @@ class PnrResultScreen extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              _chip(L10n.pnrStatus(p.current.status, hindi: context.locale.languageCode == 'hi'), color),
+              _chip(L10n.pnrStatus(p.current.status, hindi: context.locale.languageCode != 'en'), color),
               if (p.current.details.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
