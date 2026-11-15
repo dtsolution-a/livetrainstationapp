@@ -1,3 +1,4 @@
+import '../utils/name_localizer.dart';
 /// Live arrival/departure board for one station
 /// (Rail Radar `/stations/{code}/live`, via the proxy `/station/:code/live`).
 class StationBoard {
@@ -20,7 +21,7 @@ class StationBoard {
     final window = json['window'] as Map<String, dynamic>? ?? {};
     return StationBoard(
       code: station['code']?.toString() ?? '',
-      name: station['name']?.toString() ?? '',
+      name: NameLocalizer.station(station['code']?.toString() ?? '', station['name']?.toString() ?? ''),
       windowFrom: window['from']?.toString() ?? '',
       windowTo: window['to']?.toString() ?? '',
       trains: (json['trains'] as List<dynamic>? ?? [])
@@ -74,7 +75,7 @@ class BoardTrain {
     final platform = (live['platform'] ?? stop['platform'])?.toString();
     return BoardTrain(
       number: train['number']?.toString() ?? '',
-      name: train['name']?.toString() ?? '',
+      name: NameLocalizer.train(train['number']?.toString() ?? '', train['name']?.toString() ?? ''),
       type: train['type']?.toString() ?? '',
       sourceCode: _code(train['source']),
       destinationCode: _code(train['destination']),

@@ -1,3 +1,4 @@
+import '../utils/name_localizer.dart';
 class HistoryTimeInfo {
   final String scheduled;
   final String actual;
@@ -34,7 +35,7 @@ class HistoryStop {
   factory HistoryStop.fromJson(Map<String, dynamic> json) {
     return HistoryStop(
       stationCode: json['stationCode']?.toString() ?? '',
-      stationName: json['stationName']?.toString() ?? '',
+      stationName: NameLocalizer.station(json['stationCode']?.toString() ?? '', json['stationName']?.toString() ?? ''),
       platform: json['platform']?.toString(),
       distanceKm: (json['distanceKm'] as num?) ?? 0,
       arrival: HistoryTimeInfo.fromJson(json['arrival']),
@@ -69,12 +70,12 @@ class TrainHistory {
   factory TrainHistory.fromJson(Map<String, dynamic> json) {
     return TrainHistory(
       trainNumber: json['trainNo']?.toString() ?? '',
-      trainName: json['trainName']?.toString() ?? '',
+      trainName: NameLocalizer.train(json['trainNo']?.toString() ?? '', json['trainName']?.toString() ?? ''),
       journeyDate: json['journeyDate']?.toString() ?? '',
       sourceStationCode: json['sourceStationCode']?.toString() ?? '',
-      sourceStationName: json['sourceStationName']?.toString() ?? '',
+      sourceStationName: NameLocalizer.station(json['sourceStationCode']?.toString() ?? '', json['sourceStationName']?.toString() ?? ''),
       destinationStationCode: json['destinationStationCode']?.toString() ?? '',
-      destinationStationName: json['destinationStationName']?.toString() ?? '',
+      destinationStationName: NameLocalizer.station(json['destinationStationCode']?.toString() ?? '', json['destinationStationName']?.toString() ?? ''),
       stations: (json['stations'] as List<dynamic>? ?? [])
           .map((s) => HistoryStop.fromJson(s as Map<String, dynamic>))
           .toList(),

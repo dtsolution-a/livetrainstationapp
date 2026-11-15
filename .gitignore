@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Cached Wikidata response for tool/build_name_tables.py
+/tool/.wikidata_names_cache.json

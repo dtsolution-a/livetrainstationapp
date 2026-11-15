@@ -27,6 +27,7 @@ import 'services/station_lookup_service.dart';
 import 'screens/alarm_trigger_screen.dart';
 import 'screens/splash_screen.dart';
 import 'utils/app_languages.dart';
+import 'utils/name_localizer.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
@@ -202,6 +203,7 @@ class _RailSathiAppState extends State<RailSathiApp> {
     _syncedLang = lang;
 
     context.read<ApiService>().currentLang = lang;
+    NameLocalizer.lang = lang;
     StationLookupService.instance.preload(lang);
     SharedPreferences.getInstance().then((p) => p.setString('app_lang', lang));
 

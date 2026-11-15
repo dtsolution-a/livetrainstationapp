@@ -190,7 +190,7 @@ class ApiService {
   /// Hindi station table.
   Future<LiveStatus> _localizeDiversion(LiveStatus status) async {
     final d = status.diversion;
-    if (d == null || currentLang != 'hi') return status;
+    if (d == null || currentLang == 'en') return status;
     try {
       final codes = {d.fromCode, d.toCode, ...d.skipped.map((s) => s.code)};
       final names = await StationLookupService.instance.stationNames(codes, currentLang);

@@ -1,3 +1,4 @@
+import '../utils/name_localizer.dart';
 class StationRef {
   final String code;
   final String name;
@@ -7,7 +8,7 @@ class StationRef {
   factory StationRef.fromJson(Map<String, dynamic>? json) {
     return StationRef(
       code: json?['code']?.toString() ?? '',
-      name: json?['name']?.toString() ?? '',
+      name: NameLocalizer.station(json?['code']?.toString() ?? '', json?['name']?.toString() ?? ''),
     );
   }
 }
@@ -170,7 +171,7 @@ class PnrStatus {
     return PnrStatus(
       pnr: json['pnrNumber']?.toString() ?? json['pnr']?.toString() ?? '',
       trainNumber: train?['number']?.toString() ?? train?['train_no']?.toString() ?? json['trainNo']?.toString() ?? '',
-      trainName: train?['name']?.toString() ?? train?['train_name']?.toString() ?? json['trainName']?.toString() ?? '',
+      trainName: NameLocalizer.train(train?['number']?.toString() ?? train?['train_no']?.toString() ?? json['trainNo']?.toString() ?? '', train?['name']?.toString() ?? train?['train_name']?.toString() ?? json['trainName']?.toString() ?? ''),
       journey: PnrJourney.fromJson(json['journey'] as Map<String, dynamic>?, json),
       chartStatus: (json['charting'] as Map<String, dynamic>?)?['status']?.toString() ?? (json['chart'] as Map<String, dynamic>?)?['status']?.toString() ?? json['chartStatus']?.toString() ?? '',
       booking: PnrBooking.fromJson(json['booking'] as Map<String, dynamic>?, json),

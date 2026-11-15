@@ -1,5 +1,6 @@
 ﻿import '../utils/l10n.dart';
 import 'train_exception.dart';
+import '../utils/name_localizer.dart';
 class TrainSearchResult {
   final String trainNumber;
   final String trainName;
@@ -62,10 +63,10 @@ class TrainSearchResult {
     if (json['train'] is Map<String, dynamic>) return TrainSearchResult._fromNested(json);
     return TrainSearchResult(
       trainNumber: json['train_no']?.toString() ?? '',
-      trainName: json['train_name']?.toString() ?? '',
-      fromStationName: json['from_stn_name']?.toString() ?? '',
+      trainName: NameLocalizer.train(json['train_no']?.toString() ?? '', json['train_name']?.toString() ?? ''),
+      fromStationName: NameLocalizer.station(json['from_stn_code']?.toString() ?? '', json['from_stn_name']?.toString() ?? ''),
       fromStationCode: json['from_stn_code']?.toString() ?? '',
-      toStationName: json['to_stn_name']?.toString() ?? '',
+      toStationName: NameLocalizer.station(json['to_stn_code']?.toString() ?? '', json['to_stn_name']?.toString() ?? ''),
       toStationCode: json['to_stn_code']?.toString() ?? '',
       fromTime: json['from_time']?.toString() ?? '',
       toTime: json['to_time']?.toString() ?? '',
@@ -93,10 +94,10 @@ class TrainSearchResult {
 
     return TrainSearchResult(
       trainNumber: train['number']?.toString() ?? '',
-      trainName: train['name']?.toString() ?? '',
-      fromStationName: from['name']?.toString() ?? '',
+      trainName: NameLocalizer.train(train['number']?.toString() ?? '', train['name']?.toString() ?? ''),
+      fromStationName: NameLocalizer.station(from['code']?.toString() ?? '', from['name']?.toString() ?? ''),
       fromStationCode: from['code']?.toString() ?? '',
-      toStationName: to['name']?.toString() ?? '',
+      toStationName: NameLocalizer.station(to['code']?.toString() ?? '', to['name']?.toString() ?? ''),
       toStationCode: to['code']?.toString() ?? '',
       fromTime: from['departure']?.toString() ?? from['arrival']?.toString() ?? '',
       toTime: to['arrival']?.toString() ?? to['departure']?.toString() ?? '',

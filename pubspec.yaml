@@ -96,6 +96,18 @@ flutter:
     - assets/data/trains.json
     - assets/data/stations_hi.json
     - assets/data/trains_hi.json
+    - assets/data/stations_gu.json
+    - assets/data/trains_gu.json
+    - assets/data/stations_mr.json
+    - assets/data/trains_mr.json
+    - assets/data/stations_bn.json
+    - assets/data/trains_bn.json
+    - assets/data/stations_te.json
+    - assets/data/trains_te.json
+    - assets/data/stations_pa.json
+    - assets/data/trains_pa.json
+    - assets/data/stations_or.json
+    - assets/data/trains_or.json
     - assets/images/
     - assets/audio/alarm.wav
   #   - images/a_dot_ham.jpeg

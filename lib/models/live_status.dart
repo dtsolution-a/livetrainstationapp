@@ -1,3 +1,4 @@
+import '../utils/name_localizer.dart';
 /// One entry of the live API's `exceptions` array (e.g. DIVERTED).
 class TrainNotice {
   final String type;
@@ -182,7 +183,7 @@ class CurrentLocation {
     }
     return CurrentLocation(
       stationCode: json['stationCode']?.toString() ?? '',
-      stationName: json['stationName']?.toString() ?? '',
+      stationName: NameLocalizer.station(json['stationCode']?.toString() ?? '', json['stationName']?.toString() ?? ''),
       sequence: (json['sequence'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? '',
       isHalt: json['isHalt'] == true,
@@ -237,7 +238,7 @@ class RouteStation {
     return RouteStation(
       sequence: (json['sequence'] as num?)?.toInt() ?? 0,
       stationCode: json['stationCode']?.toString() ?? '',
-      stationName: json['stationName']?.toString() ?? '',
+      stationName: NameLocalizer.station(json['stationCode']?.toString() ?? '', json['stationName']?.toString() ?? ''),
       isHalt: json['isHalt'] == true,
       scheduledArrival: json['scheduledArrival']?.toString(),
       scheduledDeparture: json['scheduledDeparture']?.toString(),
@@ -329,7 +330,7 @@ class LiveStatus {
     }
     return LiveStatus(
       trainNumber: json['trainNumber']?.toString() ?? '',
-      trainName: json['trainName']?.toString() ?? '',
+      trainName: NameLocalizer.train(json['trainNumber']?.toString() ?? '', json['trainName']?.toString() ?? ''),
       date: json['startDate']?.toString() ?? '',
       lastUpdate: json['lastUpdatedAt']?.toString() ?? '',
       statusNote: json['status']?.toString() ?? '',

@@ -1,4 +1,5 @@
 import '../utils/l10n.dart';
+import '../utils/name_localizer.dart';
 class TrainCoordinates {
   final double latitude;
   final double longitude;
@@ -42,7 +43,7 @@ class RouteStop {
     
     return RouteStop(
       stationCode: stationObj?['code']?.toString() ?? json['stnCode']?.toString() ?? '',
-      stationName: stationObj?['name']?.toString() ?? json['stnName']?.toString() ?? '',
+      stationName: NameLocalizer.station(stationObj?['code']?.toString() ?? json['stnCode']?.toString() ?? '', stationObj?['name']?.toString() ?? json['stnName']?.toString() ?? ''),
       arrival: json['arrival']?.toString() ?? '',
       departure: json['departure']?.toString() ?? '',
       halt: (json['isHalt'] == true ? 'Yes' : json['isHalt'] == false ? 'No' : json['halt']?.toString()) ?? '',
@@ -98,10 +99,10 @@ class TrainInfo {
 
     return TrainInfo(
       trainNumber: info['number']?.toString() ?? info['train_no']?.toString() ?? '',
-      trainName: info['name']?.toString() ?? info['train_name']?.toString() ?? '',
-      fromStationName: sourceObj?['name']?.toString() ?? info['from_stn_name']?.toString() ?? '',
+      trainName: NameLocalizer.train(info['number']?.toString() ?? info['train_no']?.toString() ?? '', info['name']?.toString() ?? info['train_name']?.toString() ?? ''),
+      fromStationName: NameLocalizer.station(sourceObj?['code']?.toString() ?? info['from_stn_code']?.toString() ?? '', sourceObj?['name']?.toString() ?? info['from_stn_name']?.toString() ?? ''),
       fromStationCode: sourceObj?['code']?.toString() ?? info['from_stn_code']?.toString() ?? '',
-      toStationName: destObj?['name']?.toString() ?? info['to_stn_name']?.toString() ?? '',
+      toStationName: NameLocalizer.station(destObj?['code']?.toString() ?? info['to_stn_code']?.toString() ?? '', destObj?['name']?.toString() ?? info['to_stn_name']?.toString() ?? ''),
       toStationCode: destObj?['code']?.toString() ?? info['to_stn_code']?.toString() ?? '',
       fromTime: info['from_time']?.toString() ?? '', // RailRadar doesn't provide this directly in train object
       toTime: info['to_time']?.toString() ?? '',     // RailRadar doesn't provide this directly in train object

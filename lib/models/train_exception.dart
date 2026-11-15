@@ -1,4 +1,5 @@
-﻿class TrainException {
+import '../utils/name_localizer.dart';
+class TrainException {
   final String trainNumber;
   final String trainName;
   final String startDate;
@@ -20,7 +21,7 @@
   factory TrainException.fromJson(Map<String, dynamic> json) {
     return TrainException(
       trainNumber: json['trainNumber']?.toString() ?? '',
-      trainName: json['trainName']?.toString() ?? '',
+      trainName: NameLocalizer.train(json['trainNumber']?.toString() ?? '', json['trainName']?.toString() ?? ''),
       startDate: json['startDate']?.toString() ?? '',
       sourceStationCode: json['sourceStationCode']?.toString() ?? '',
       destinationStationCode: json['destinationStationCode']?.toString() ?? '',
