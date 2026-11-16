@@ -35,12 +35,12 @@ class AppLanguages {
   static const all = <AppLanguage>[
     AppLanguage('hi', 'हिन्दी', 'Hindi', available: true, reviewed: true),
     AppLanguage('en', 'English', 'English', available: true, reviewed: true),
-    AppLanguage('gu', 'ગુજરાતી', 'Gujarati', available: true),
-    AppLanguage('mr', 'मराठी', 'Marathi', available: true),
-    AppLanguage('bn', 'বাংলা', 'Bengali', available: true),
-    AppLanguage('te', 'తెలుగు', 'Telugu', available: true),
-    AppLanguage('pa', 'ਪੰਜਾਬੀ', 'Punjabi', available: true),
-    AppLanguage('or', 'ଓଡ଼ିଆ', 'Odia', available: true),
+    AppLanguage('gu', 'ગુજરાતી', 'Gujarati', available: true, reviewed: true),
+    AppLanguage('mr', 'मराठी', 'Marathi', available: true, reviewed: true),
+    AppLanguage('bn', 'বাংলা', 'Bengali', available: true, reviewed: true),
+    AppLanguage('te', 'తెలుగు', 'Telugu', available: true, reviewed: true),
+    AppLanguage('pa', 'ਪੰਜਾਬੀ', 'Punjabi', available: true, reviewed: true),
+    AppLanguage('or', 'ଓଡ଼ିଆ', 'Odia', available: true, reviewed: true),
   ];
 
   static List<Locale> get supportedLocales =>
