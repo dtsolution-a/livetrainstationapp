@@ -359,7 +359,6 @@
   "seats_fare_title": "Seats & Fare",
   "tab_seats": "Seats",
   "tab_fare": "Fare",
-  "sf_more_options": "More options",
   "sf_check": "Check seats & fare",
   "quota_gn": "General",
   "quota_tq": "Tatkal",
@@ -390,10 +389,6 @@
   "sf_disclaimer": "Data comes from third-party sources and may differ from IRCTC. Please confirm before booking.",
   "sf_err_class": "No data for this class or route. Try another class or check the stations.",
   "sf_by_date": "Availability by date",
-  "sf_by_route": "Search by route",
-  "sf_by_route_sub": "Pick From and To stations and see every train running that day",
-  "sf_by_train": "Search by train",
-  "sf_by_train_sub": "Know the train number? Choose where you board and get off",
   "sf_find_trains": "Find trains",
   "sf_trains_count": "{} trains",
   "sf_no_trains": "No trains run between these stations on this date. Try another date.",
@@ -405,5 +400,8 @@
   "sf_next_day": "Next day",
   "sf_halts": "{} halts",
   "sf_tile_check": "Check",
-  "sf_same_station": "From and To stations are the same"
+  "sf_same_station": "From and To stations are the same",
+  "sf_tab_route": "By route",
+  "sf_tab_train": "By train",
+  "sf_hide_details": "Hide details"
 }

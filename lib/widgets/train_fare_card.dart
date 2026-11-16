@@ -7,24 +7,26 @@ import '../services/api_service.dart';
 import '../services/reservation_service.dart';
 import '../services/station_lookup_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/class_order.dart';
 import '../utils/l10n.dart';
 import '../utils/seat_status.dart';
+import 'fare_details_panel.dart';
 import 'run_days_strip.dart';
 
-/// One train in the "search by route" results, laid out like a reservation site's
-/// result row: name and number, departure -> arrival with duration, the days it
-/// runs, distance and halts, then a tile per class showing fare and seat status.
+/// One train, laid out like a reservation site's result row: name and number,
+/// departure -> arrival with duration, the days it runs, distance and halts, then
+/// a tile per class (cheapest first: sleeper, 3rd AC, 2nd AC, 1st AC) showing fare
+/// and seat status. "All dates & fare details" opens the 14-day calendar and the
+/// fare breakup right inside the card.
 ///
-/// Class tiles fill in lazily (the card asks the API only when it is built, and
-/// only for the default class until the user taps another one).
+/// Class tiles fill in lazily: the card asks the API only when it is built, and
+/// only for the first class until the user taps another one.
 class TrainFareCard extends StatefulWidget {
   final TrainBetween train;
   final DateTime date;
+  final bool initiallyExpanded;
 
-  /// Called with the class the user is looking at when they open the full details.
-  final void Function(String? classCode, List<String> classes) onOpenDetails;
-
-  const TrainFareCard({super.key, required this.train, required this.date, required this.onOpenDetails});
+  const TrainFareCard({super.key, required this.train, required this.date, this.initiallyExpanded = false});
 
   @override
   State<TrainFareCard> createState() => _TrainFareCardState();
@@ -34,19 +36,20 @@ class _Tile {
   bool loading = false;
   bool unavailable = false;
   String? error;
+  SeatCalendar? calendar;
   SeatDay? day;
   FareQuote? fare;
 }
 
 class _TrainFareCardState extends State<TrainFareCard> {
-  static const _classOrder = ['3A', 'SL', 'CC', '2S', '2A', '1A', '3E', 'EC'];
-
   late final ReservationService _svc = ReservationService(context.read<ApiService>());
+  final ScrollController _scroll = ScrollController();
   List<String> _classes = const [];
   bool _classesLoading = true;
   String? _selected;
+  String _quota = 'GN';
+  late bool _expanded = widget.initiallyExpanded;
   final Map<String, _Tile> _tiles = {};
-  final ScrollController _scroll = ScrollController();
 
   String get _lang => context.locale.languageCode;
 
@@ -56,26 +59,23 @@ class _TrainFareCardState extends State<TrainFareCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadClasses());
   }
 
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadClasses() async {
     try {
       final b = await _svc.basics(widget.train.number);
       if (!mounted) return;
+      final sorted = sortClasses(b.classes);
       setState(() {
-        _classes = b.classes;
+        _classes = sorted;
         _classesLoading = false;
-        _selected = b.classes.isEmpty
-            ? null
-            : _classOrder.firstWhere(b.classes.contains, orElse: () => b.classes.first);
+        _selected = sorted.isEmpty ? null : sorted.first;
       });
-      if (_selected != null) {
-        _loadTile(_selected!);
-        // Bring the default class into view when the tiles are wider than the card.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_scroll.hasClients) return;
-          final idx = _classes.indexOf(_selected!);
-          _scroll.jumpTo((idx * 120.0).clamp(0.0, _scroll.position.maxScrollExtent));
-        });
-      }
+      if (_selected != null) _loadTile(_selected!);
     } on ApiException {
       if (!mounted) return;
       setState(() => _classesLoading = false);
@@ -90,19 +90,21 @@ class _TrainFareCardState extends State<TrainFareCard> {
       tile.error = null;
     });
     final t = widget.train;
+    final quota = _quota;
     try {
       final r = await Future.wait([
-        _svc.seats(trainNo: t.number, from: t.fromCode, to: t.toCode, date: widget.date, classCode: cls),
-        _svc.fare(trainNo: t.number, from: t.fromCode, to: t.toCode, date: widget.date, classCode: cls),
+        _svc.seats(trainNo: t.number, from: t.fromCode, to: t.toCode, date: widget.date, classCode: cls, quota: quota),
+        _svc.fare(trainNo: t.number, from: t.fromCode, to: t.toCode, date: widget.date, classCode: cls, quota: quota),
       ]);
-      if (!mounted) return;
+      if (!mounted || quota != _quota) return; // the user changed quota meanwhile
       setState(() {
-        tile.day = seatDayFor(r[0] as SeatCalendar, widget.date);
+        tile.calendar = r[0] as SeatCalendar;
+        tile.day = seatDayFor(tile.calendar!, widget.date);
         tile.fare = r[1] as FareQuote;
         tile.loading = false;
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || quota != _quota) return;
       setState(() {
         tile.loading = false;
         if (e.isDataNotAvailable) {
@@ -114,13 +116,17 @@ class _TrainFareCardState extends State<TrainFareCard> {
     }
   }
 
-  // --------------------------------------------------------------------- UI
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
+  void _setQuota(String q) {
+    if (q == _quota) return;
+    setState(() {
+      _quota = q;
+      _tiles.clear();
+    });
+    final sel = _selected;
+    if (sel != null) _loadTile(sel);
   }
+
+  // --------------------------------------------------------------------- UI
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +146,6 @@ class _TrainFareCardState extends State<TrainFareCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ---- header
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Row(
@@ -172,7 +177,6 @@ class _TrainFareCardState extends State<TrainFareCard> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Text(t.type, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
             ),
-          // ---- timeline
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Row(
@@ -205,12 +209,10 @@ class _TrainFareCardState extends State<TrainFareCard> {
               ],
             ),
           ),
-          // ---- running days
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: RunDaysStrip(days: widget.train.boardingRunDays, highlight: widget.date.weekday),
+            child: RunDaysStrip(days: t.boardingRunDays, highlight: widget.date.weekday),
           ),
-          // ---- meta
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Wrap(
@@ -218,23 +220,18 @@ class _TrainFareCardState extends State<TrainFareCard> {
               runSpacing: 4,
               children: [
                 if (t.distanceKm > 0) _meta(theme, Icons.straighten_rounded, 'distance_km'.tr(args: [t.distanceKm.toStringAsFixed(0)])),
-                _meta(theme, Icons.pause_circle_outline_rounded, 'sf_halts'.tr(args: ['${t.halts}'])),
+                if (t.halts > 0) _meta(theme, Icons.pause_circle_outline_rounded, 'sf_halts'.tr(args: ['${t.halts}'])),
               ],
             ),
           ),
           const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: Divider(height: 1)),
-          // ---- classes
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
-            child: _classArea(theme),
-          ),
+          Padding(padding: const EdgeInsets.only(top: 12), child: _classArea(theme)),
         ],
       ),
     );
   }
 
-  Widget _endpoint(ThemeData theme, String? time, String code, String name, CrossAxisAlignment align,
-      {int extraDays = 0}) {
+  Widget _endpoint(ThemeData theme, String? time, String code, String name, CrossAxisAlignment align, {int extraDays = 0}) {
     final muted = AppTheme.mutedColor(context);
     return Column(
       crossAxisAlignment: align,
@@ -300,14 +297,39 @@ class _TrainFareCardState extends State<TrainFareCard> {
           child: Padding(
             padding: const EdgeInsets.only(right: 8, bottom: 4),
             child: TextButton.icon(
-              onPressed: () => widget.onOpenDetails(_selected, _classes),
-              icon: const Icon(Icons.chevron_right_rounded, size: 18),
+              onPressed: () => setState(() => _expanded = !_expanded),
+              icon: Icon(_expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 20),
               iconAlignment: IconAlignment.end,
-              label: Text('sf_view_details'.tr()),
+              label: Text(_expanded ? 'sf_hide_details'.tr() : 'sf_view_details'.tr()),
             ),
           ),
         ),
+        if (_expanded) _expandedBody(theme, sel, tile),
       ],
+    );
+  }
+
+  Widget _expandedBody(ThemeData theme, String? cls, _Tile? tile) {
+    if (cls == null || tile == null || tile.loading) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 18),
+        child: Center(child: SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+      );
+    }
+    final cal = tile.calendar;
+    final fare = tile.fare;
+    if (cal == null || fare == null) {
+      // Not available / failed: still let the user switch quota (it may exist in another one).
+      return FareDetailsPanelEmpty(quota: _quota, onQuota: _setQuota);
+    }
+    return FareDetailsPanel(
+      key: ValueKey('$cls-$_quota'),
+      calendar: cal,
+      fare: fare,
+      classCode: cls,
+      quota: _quota,
+      date: widget.date,
+      onQuota: _setQuota,
     );
   }
 
@@ -379,31 +401,62 @@ class _TrainFareCardState extends State<TrainFareCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('$cls · ${'cls_$cls'.tr()}', style: theme.textTheme.bodySmall?.copyWith(color: muted)),
-        const SizedBox(height: 2),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        const SizedBox(height: 4),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 6,
           children: [
             Text('₹${formatInr(fare.total)}',
                 style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w800)),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: seatStatusColor(day).withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  seatStatusText(day),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: seatStatusColor(day)),
-                ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: seatStatusColor(day).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                seatStatusText(day),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: seatStatusColor(day)),
               ),
             ),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Shown inside an opened card when the chosen class has no data for this quota.
+class FareDetailsPanelEmpty extends StatelessWidget {
+  final String quota;
+  final ValueChanged<String> onQuota;
+  const FareDetailsPanelEmpty({super.key, required this.quota, required this.onQuota});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('quota'.tr(), style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final q in FareDetailsPanel.quotas)
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('quota_${q.toLowerCase()}'.tr()),
+                  selected: quota == q,
+                  onSelected: (_) => onQuota(q),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -135,6 +135,41 @@ void main() {
     expect(b.runDays, {DateTime.monday});
   });
 
+  test('journey between two stops: times, days, distance and halts', () {
+    final b = TrainBasics.fromJson({
+      'train': {
+        'number': '12951', 'name': 'Rajdhani', 'type': 'Rajdhani Express',
+        'source': {'code': 'A', 'name': 'A'}, 'destination': {'code': 'D', 'name': 'D'},
+        'classes': ['3A'], 'runDays': ['mon'],
+      },
+      'route': [
+        {'station': {'code': 'A', 'name': 'A'}, 'isHalt': true, 'departure': '17:00', 'departureDay': 1, 'distance': 0},
+        {'station': {'code': 'B', 'name': 'B'}, 'isHalt': true, 'arrival': '21:00', 'departure': '21:10', 'arrivalDay': 1, 'departureDay': 1, 'distance': 400},
+        {'station': {'code': 'C', 'name': 'C'}, 'isHalt': true, 'arrival': '23:50', 'departure': '00:05', 'arrivalDay': 1, 'departureDay': 2, 'distance': 700},
+        {'station': {'code': 'D', 'name': 'D'}, 'isHalt': true, 'arrival': '08:30', 'arrivalDay': 2, 'distance': 1380},
+      ],
+    });
+    final stops = b.passengerStops;
+    final all = b.journey(stops.first, stops.last);
+    expect(all.type, 'Rajdhani Express');
+    expect(all.departure, '17:00');
+    expect(all.arrival, '08:30');
+    expect(all.durationMin, 15 * 60 + 30);
+    expect(all.distanceKm, 1380);
+    expect(all.halts, 2);
+    expect(all.extraDays, 1);
+
+    final partial = b.journey(stops[1], stops[3]); // B -> D
+    expect(partial.distanceKm, 980);
+    expect(partial.durationMin, (24 * 60 + 8 * 60 + 30) - (21 * 60 + 10));
+    expect(partial.halts, 1);
+
+    // Boarding C after midnight (day 2): a train that starts on Monday runs on Tuesday from there.
+    final fromC = b.journey(stops[2], stops[3]);
+    expect(fromC.runsOn(DateTime(2026, 11, 17)), isTrue); // Tuesday
+    expect(fromC.runsOn(DateTime(2026, 11, 16)), isFalse); // Monday
+  });
+
   test('Indian digit grouping', () {
     expect(formatInr(0), '0');
     expect(formatInr(999), '999');

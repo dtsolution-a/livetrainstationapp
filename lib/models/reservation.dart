@@ -31,22 +31,31 @@ class TrainStop {
 
   /// Day of the journey on which the train leaves this stop (1 = first day).
   final int day;
+
+  /// Day of the journey on which it arrives (same as [day] unless it waits past midnight).
+  final int arrivalDay;
   final String? arrival;
   final String? departure;
+
+  /// Kilometres from the first station.
+  final double distanceKm;
 
   const TrainStop({
     required this.code,
     required this.name,
     required this.isHalt,
     required this.day,
+    int? arrivalDay,
     this.arrival,
     this.departure,
-  });
+    this.distanceKm = 0,
+  }) : arrivalDay = arrivalDay ?? day;
 }
 
 class TrainBasics {
   final String number;
   final String name;
+  final String type;
   final String sourceCode;
   final String sourceName;
   final String destinationCode;
@@ -64,6 +73,7 @@ class TrainBasics {
   const TrainBasics({
     required this.number,
     required this.name,
+    this.type = '',
     required this.sourceCode,
     required this.sourceName,
     required this.destinationCode,
@@ -72,6 +82,41 @@ class TrainBasics {
     this.runDays = const {},
     this.stops = const [],
   });
+
+  /// This train between two of its stops, shaped like a "trains between" row so
+  /// the same card can show it.
+  TrainBetween journey(TrainStop from, TrainStop to) {
+    int minutes(String? hhmm) {
+      final p = (hhmm ?? '').split(':');
+      if (p.length < 2) return 0;
+      return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
+    }
+
+    final start = (from.day - 1) * 1440 + minutes(from.departure);
+    final end = (to.arrivalDay - 1) * 1440 + minutes(to.arrival);
+    final fromIdx = stops.indexWhere((s) => s.code == from.code);
+    final toIdx = stops.indexWhere((s) => s.code == to.code);
+    final halts = (fromIdx >= 0 && toIdx > fromIdx)
+        ? stops.sublist(fromIdx + 1, toIdx).where((s) => s.isHalt).length
+        : 0;
+    return TrainBetween(
+      number: number,
+      name: name,
+      type: type,
+      runDays: runDays,
+      fromCode: from.code,
+      fromName: from.name,
+      departure: from.departure,
+      fromDay: from.day,
+      toCode: to.code,
+      toName: to.name,
+      arrival: to.arrival,
+      toDay: to.arrivalDay,
+      distanceKm: (to.distanceKm - from.distanceKm).abs(),
+      durationMin: end > start ? end - start : 0,
+      halts: halts,
+    );
+  }
 
   /// Stops where passengers can get on / off: halts, plus the two ends.
   List<TrainStop> get passengerStops {
@@ -98,8 +143,10 @@ class TrainBasics {
         name: st['name']?.toString() ?? code,
         isHalt: s['isHalt'] != false,
         day: (s['departureDay'] as num?)?.toInt() ?? (s['arrivalDay'] as num?)?.toInt() ?? 1,
+        arrivalDay: (s['arrivalDay'] as num?)?.toInt(),
         arrival: s['arrival']?.toString(),
         departure: s['departure']?.toString(),
+        distanceKm: (s['distance'] as num?)?.toDouble() ?? 0,
       ));
     }
     return TrainBasics(
@@ -107,6 +154,7 @@ class TrainBasics {
       stops: stops,
       number: t['number']?.toString() ?? '',
       name: t['name']?.toString() ?? '',
+      type: t['type']?.toString() ?? '',
       sourceCode: src['code']?.toString() ?? '',
       sourceName: src['name']?.toString() ?? '',
       destinationCode: dst['code']?.toString() ?? '',

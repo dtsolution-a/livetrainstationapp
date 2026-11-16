@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' show Locale;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -124,7 +123,7 @@ void main() {
                     child: ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        TrainFareCard(train: train, date: DateTime(2026, 11, 19), onOpenDetails: (_, _) {}),
+                        TrainFareCard(train: train, date: DateTime(2026, 11, 19)),
                       ],
                     ),
                   ),

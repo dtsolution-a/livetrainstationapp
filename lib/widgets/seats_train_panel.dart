@@ -10,22 +10,23 @@ import '../services/reservation_service.dart';
 import '../services/station_lookup_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/l10n.dart';
-import '../widgets/premium_card.dart';
-import '../widgets/run_days_strip.dart';
-import '../widgets/stop_picker_sheet.dart';
-import '../widgets/train_field.dart';
-import 'train_fare_detail_screen.dart';
+import 'premium_card.dart';
+import 'run_days_strip.dart';
+import 'stop_picker_sheet.dart';
+import 'train_field.dart';
+import 'train_fare_card.dart';
 
-/// Search by train: type the train number, then pick where to get on and off
-/// (only stops on that train's route) and a date (only days it actually runs).
-class SeatsByTrainScreen extends StatefulWidget {
-  const SeatsByTrainScreen({super.key});
+/// "By train": type the train number, then pick where to get on and off (only stops
+/// on that train's route) and a date (only days it actually runs). The answer is a
+/// train card right below, opened up.
+class SeatsTrainPanel extends StatefulWidget {
+  const SeatsTrainPanel({super.key});
 
   @override
-  State<SeatsByTrainScreen> createState() => _SeatsByTrainScreenState();
+  State<SeatsTrainPanel> createState() => _SeatsTrainPanelState();
 }
 
-class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
+class _SeatsTrainPanelState extends State<SeatsTrainPanel> with AutomaticKeepAliveClientMixin {
   static const _horizonDays = 120;
 
   late final ReservationService _svc = ReservationService(context.read<ApiService>());
@@ -40,6 +41,10 @@ class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
   TrainStop? _board;
   TrainStop? _drop;
   DateTime? _date;
+  bool _checked = false; // once checked, later changes update the result by themselves
+
+  @override
+  bool get wantKeepAlive => true;
 
   String get _lang => context.locale.languageCode;
 
@@ -63,10 +68,9 @@ class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
     return trainRunsOn(t.runDays, d, boardingDay: b.day);
   }
 
-  /// The first [count] dates from today (or [from]) on which the train runs from the chosen boarding stop.
-  List<DateTime> _runningDates({int count = 4, DateTime? from}) {
+  List<DateTime> _runningDates({int count = 4}) {
     final out = <DateTime>[];
-    var d = from ?? _today();
+    var d = _today();
     for (var i = 0; i < _horizonDays && out.length < count; i++) {
       if (_runs(d)) out.add(d);
       d = d.add(const Duration(days: 1));
@@ -91,6 +95,7 @@ class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
         _loading = false;
         _board = _drop = null;
         _date = null;
+        _checked = false;
       });
       return;
     }
@@ -102,6 +107,7 @@ class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _checked = false;
     });
     try {
       final t = await _svc.basics(_trainNo);
@@ -163,73 +169,57 @@ class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
     if (picked != null) setState(() => _date = DateTime(picked.year, picked.month, picked.day));
   }
 
-  void _check() {
-    final t = _train;
-    final b = _board;
-    final d = _drop;
-    final date = _date;
-    if (t == null || b == null || d == null || date == null) return;
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => TrainFareDetailScreen(
-        trainNo: t.number,
-        trainName: t.name,
-        from: b.code,
-        fromName: b.name,
-        to: d.code,
-        toName: d.name,
-        date: date,
-      ),
-    ));
-  }
-
   // --------------------------------------------------------------------- UI
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final t = _train;
-    return Scaffold(
-      appBar: AppBar(title: Text('sf_by_train'.tr())),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            PremiumCard(
-              margin: EdgeInsets.zero,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TrainField(label: 'train_no_name'.tr(), initialValue: _trainNo, onChanged: _onTrainTyped),
-                  if (_loading)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 16),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline_rounded, color: AppTheme.statusWaitlist),
-                          const SizedBox(width: 10),
-                          Expanded(child: Text(_error!, style: theme.textTheme.bodyMedium)),
-                        ],
-                      ),
-                    ),
-                  if (t != null && !_loading) ..._details(theme, t),
-                ],
-              ),
-            ),
-          ],
+    final board = _board;
+    final drop = _drop;
+    final date = _date;
+    final ready = t != null && board != null && drop != null && date != null;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        PremiumCard(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TrainField(label: 'train_no_name'.tr(), initialValue: _trainNo, onChanged: _onTrainTyped),
+              if (_loading)
+                const Padding(padding: EdgeInsets.only(top: 16), child: Center(child: CircularProgressIndicator())),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, color: AppTheme.statusWaitlist),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(_error!, style: theme.textTheme.bodyMedium)),
+                    ],
+                  ),
+                ),
+              if (t != null && !_loading) ..._details(theme, t, ready),
+            ],
+          ),
         ),
-      ),
+        if (ready && _checked)
+          TrainFareCard(
+            key: ValueKey('${t.number}-${board.code}-${drop.code}-$date'),
+            train: t.journey(board, drop),
+            date: date,
+            initiallyExpanded: true,
+          ),
+      ],
     );
   }
 
-  List<Widget> _details(ThemeData theme, TrainBasics t) {
-    final board = _board;
-    final drop = _drop;
+  List<Widget> _details(ThemeData theme, TrainBasics t, bool ready) {
     final date = _date;
     final dates = _runningDates();
     final muted = AppTheme.mutedColor(context);
@@ -238,11 +228,11 @@ class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
       Text('${t.number} · ${StationLookupService.instance.trainName(t.number, t.name, _lang)}', style: theme.textTheme.titleMedium),
       const SizedBox(height: 10),
       RunDaysStrip(days: t.runDays),
-      const SizedBox(height: 16),
-      _stopTile(theme, 'sf_boarding'.tr(), board, Icons.trip_origin_rounded, _pickBoard),
+      const SizedBox(height: 14),
+      _stopTile(theme, 'sf_boarding'.tr(), _board, Icons.trip_origin_rounded, _pickBoard),
       const SizedBox(height: 10),
-      _stopTile(theme, 'sf_dropping'.tr(), drop, Icons.place_rounded, _pickDrop),
-      const SizedBox(height: 16),
+      _stopTile(theme, 'sf_dropping'.tr(), _drop, Icons.place_rounded, _pickDrop),
+      const SizedBox(height: 14),
       Text('journey_date'.tr(), style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       if (dates.isEmpty)
@@ -268,11 +258,16 @@ class _SeatsByTrainScreenState extends State<SeatsByTrainScreen> {
             ),
           ],
         ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 16),
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
-          onPressed: (board != null && drop != null && date != null) ? _check : null,
+          onPressed: ready
+              ? () {
+                  FocusScope.of(context).unfocus();
+                  setState(() => _checked = true);
+                }
+              : null,
           icon: const Icon(Icons.search_rounded),
           label: Text('sf_check'.tr()),
           style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
