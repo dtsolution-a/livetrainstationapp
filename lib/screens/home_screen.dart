@@ -28,6 +28,8 @@ import 'bookings_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/language_picker.dart';
 import 'seats_fare_screen.dart';
+import 'blogs_screen.dart';
+import '../widgets/blog_home_section.dart';
 
 import '../providers/theme_provider.dart';
 
@@ -322,6 +324,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _buildQuickCard(context, 'pnr_status'.tr(), Icons.credit_card_rounded, () => _navigate(3)),
                     _buildQuickCard(context, 'settings'.tr(), Icons.person_rounded, () => _navigate(4)),
                     _buildQuickCard(context, 'seats_fare_title'.tr(), Icons.event_seat_rounded, _openSeatsFare),
+                    _buildQuickCard(context, 'blogs_title'.tr(), Icons.menu_book_rounded, _openBlogs),
                   ],
                 ),
               ),
@@ -329,6 +332,10 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 32),
 
               _buildRecentHistorySection(context, theme),
+
+              const SizedBox(height: 16),
+
+              const BlogHomeSection(),
             ],
           ),
         ),
@@ -345,6 +352,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return scaffold;
   }
 
+
+  void _openBlogs() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlogsScreen()));
+  }
 
   void _openSeatsFare() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SeatsFareScreen()));

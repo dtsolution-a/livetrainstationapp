@@ -403,5 +403,11 @@
   "sf_same_station": "From and To stations are the same",
   "sf_tab_route": "By route",
   "sf_tab_train": "By train",
-  "sf_hide_details": "Hide details"
+  "sf_hide_details": "Hide details",
+  "blogs_title": "Blogs",
+  "blogs_section_title": "From our blog",
+  "blogs_see_all": "See all",
+  "blogs_all": "All",
+  "blogs_empty": "No articles yet. Check back soon!",
+  "blogs_open_web": "Open on website"
 }

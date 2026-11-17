@@ -403,5 +403,11 @@
   "sf_same_station": "ક્યાંથી અને ક્યાં સુધીના સ્ટેશન એક જ છે",
   "sf_tab_route": "રૂટ દ્વારા",
   "sf_tab_train": "ટ્રેન દ્વારા",
-  "sf_hide_details": "વિગતો છુપાવો"
+  "sf_hide_details": "વિગતો છુપાવો",
+  "blogs_title": "બ્લોગ",
+  "blogs_section_title": "અમારા બ્લોગમાંથી",
+  "blogs_see_all": "બધા જુઓ",
+  "blogs_all": "બધા",
+  "blogs_empty": "હજી કોઈ લેખ નથી. થોડા સમય પછી ફરી જુઓ!",
+  "blogs_open_web": "વેબસાઇટ પર ખોલો"
 }

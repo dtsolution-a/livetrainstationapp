@@ -12,6 +12,7 @@ import '../models/fare.dart';
 import '../models/station_board.dart';
 import '../models/train_exception.dart';
 import '../models/reservation.dart';
+import '../models/blog_post.dart';
 import '../utils/api_messages.dart';
 import 'station_lookup_service.dart';
 
@@ -53,6 +54,8 @@ class ApiService {
   String currentLang = 'en';
   static const _timeout = Duration(seconds: 15);
   static const baseUrl = 'https://squid-app-plx4l.ondigitalocean.app/api';
+  /// The website that serves the blog API. `--dart-define=SITE_BASE=...` points a test build at another server.
+  static const siteBase = String.fromEnvironment('SITE_BASE', defaultValue: 'https://livetrainstation.com');
   static const _railRadarBase = 'https://api.railradar.in/v1';
   // TODO: move RailRadar calls behind the proxy so this key is not shipped in the app.
   static const _railRadarHeaders = {'Authorization': 'Bearer rg_5175748b73d94b0fa785f5ae5a112435'};
@@ -221,6 +224,22 @@ class ApiService {
   Future<TrainBasics> getTrainBasics(String trainNo) async {
     final body = await _requestJson(Uri.parse('$_railRadarBase/trains/$trainNo'), headers: _railRadarHeaders);
     return TrainBasics.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  /// Live blog posts, as published from the website's admin panel (featured first, then newest).
+  Future<List<BlogSummary>> getBlogs() async {
+    final body = await _requestJson(Uri.parse('$siteBase/api/blogs'));
+    final posts = (body['data'] as Map<String, dynamic>?)?['posts'] as List<dynamic>? ?? const [];
+    return posts
+        .whereType<Map<String, dynamic>>()
+        .map(BlogSummary.fromJson)
+        .where((p) => p.slug.isNotEmpty && p.title.isNotEmpty)
+        .toList();
+  }
+
+  Future<BlogPost> getBlog(String slug) async {
+    final body = await _requestJson(Uri.parse('$siteBase/api/blogs/${Uri.encodeComponent(slug)}'));
+    return BlogPost.fromJson(body['data'] as Map<String, dynamic>);
   }
 
   /// Every train that goes from [from] to [to] (any day; filter by weekday on the caller's side).

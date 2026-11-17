@@ -403,5 +403,11 @@
   "sf_same_station": "कुठून आणि कुठपर्यंतची स्टेशने सारखीच आहेत",
   "sf_tab_route": "मार्गानुसार",
   "sf_tab_train": "ट्रेननुसार",
-  "sf_hide_details": "तपशील लपवा"
+  "sf_hide_details": "तपशील लपवा",
+  "blogs_title": "ब्लॉग",
+  "blogs_section_title": "आमच्या ब्लॉगमधून",
+  "blogs_see_all": "सर्व पहा",
+  "blogs_all": "सर्व",
+  "blogs_empty": "अजून एकही लेख नाही. लवकरच पुन्हा पहा!",
+  "blogs_open_web": "वेबसाइटवर उघडा"
 }

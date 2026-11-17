@@ -403,5 +403,11 @@
   "sf_same_station": "कहाँ से और कहाँ तक के स्टेशन एक ही हैं",
   "sf_tab_route": "रूट से",
   "sf_tab_train": "ट्रेन से",
-  "sf_hide_details": "विवरण छिपाएं"
+  "sf_hide_details": "विवरण छिपाएं",
+  "blogs_title": "ब्लॉग",
+  "blogs_section_title": "हमारे ब्लॉग से",
+  "blogs_see_all": "सभी देखें",
+  "blogs_all": "सभी",
+  "blogs_empty": "अभी कोई लेख नहीं है। जल्द ही फिर देखें!",
+  "blogs_open_web": "वेबसाइट पर खोलें"
 }

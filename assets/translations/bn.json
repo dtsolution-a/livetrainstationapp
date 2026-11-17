@@ -403,5 +403,11 @@
   "sf_same_station": "কোথা থেকে ও কোথায় যাবেন, দুটি স্টেশন একই",
   "sf_tab_route": "রুট দিয়ে",
   "sf_tab_train": "ট্রেন দিয়ে",
-  "sf_hide_details": "বিবরণ লুকান"
+  "sf_hide_details": "বিবরণ লুকান",
+  "blogs_title": "ব্লগ",
+  "blogs_section_title": "আমাদের ব্লগ থেকে",
+  "blogs_see_all": "সব দেখুন",
+  "blogs_all": "সব",
+  "blogs_empty": "এখনও কোনো লেখা নেই। শীঘ্রই আবার দেখুন!",
+  "blogs_open_web": "ওয়েবসাইটে খুলুন"
 }

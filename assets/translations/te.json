@@ -403,5 +403,11 @@
   "sf_same_station": "ఎక్కడి నుండి, ఎక్కడికి స్టేషన్లు ఒకటే",
   "sf_tab_route": "మార్గం ద్వారా",
   "sf_tab_train": "ట్రైన్ ద్వారా",
-  "sf_hide_details": "వివరాలు దాచండి"
+  "sf_hide_details": "వివరాలు దాచండి",
+  "blogs_title": "బ్లాగులు",
+  "blogs_section_title": "మా బ్లాగ్ నుండి",
+  "blogs_see_all": "అన్నీ చూడండి",
+  "blogs_all": "అన్నీ",
+  "blogs_empty": "ఇంకా వ్యాసాలు లేవు. త్వరలో మళ్లీ చూడండి!",
+  "blogs_open_web": "వెబ్‌సైట్‌లో తెరవండి"
 }

@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug builds only: lets a test build talk to the website dev server over plain http
+         (set the SITE_BASE dart define to http://PC-IP:3103). Release builds stay https only. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>
