@@ -11,6 +11,10 @@ class BlogSummary {
   final String coverImage;
   final bool featured;
 
+  /// Language of this text (the app's language when the post exists in it) and the minutes to read it.
+  final String lang;
+  final int readMinutes;
+
   /// The post's page on the website (used for sharing).
   final String url;
 
@@ -25,6 +29,8 @@ class BlogSummary {
     required this.coverImage,
     required this.featured,
     required this.url,
+    this.lang = 'en',
+    this.readMinutes = 0,
   });
 
   factory BlogSummary.fromJson(Map<String, dynamic> j) => BlogSummary(
@@ -38,6 +44,8 @@ class BlogSummary {
         coverImage: j['coverImage']?.toString() ?? '',
         featured: j['featured'] == true,
         url: j['url']?.toString() ?? '',
+        lang: j['lang']?.toString() ?? 'en',
+        readMinutes: (j['readMinutes'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -56,6 +64,8 @@ class BlogPost extends BlogSummary {
     required super.coverImage,
     required super.featured,
     required super.url,
+    super.lang,
+    super.readMinutes,
     required this.content,
   });
 
@@ -72,6 +82,8 @@ class BlogPost extends BlogSummary {
       coverImage: s.coverImage,
       featured: s.featured,
       url: s.url,
+      lang: s.lang,
+      readMinutes: s.readMinutes,
       content: j['content']?.toString() ?? '',
     );
   }

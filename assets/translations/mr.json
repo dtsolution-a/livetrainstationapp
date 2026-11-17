@@ -409,5 +409,6 @@
   "blogs_see_all": "सर्व पहा",
   "blogs_all": "सर्व",
   "blogs_empty": "अजून एकही लेख नाही. लवकरच पुन्हा पहा!",
-  "blogs_open_web": "वेबसाइटवर उघडा"
+  "blogs_open_web": "वेबसाइटवर उघडा",
+  "blogs_min_read": "{} मिनिटांत वाचा"
 }

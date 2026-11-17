@@ -26,16 +26,22 @@ class _BlogDetailScreenState extends State<BlogDetailScreen> {
   BlogPost? _post;
   String? _error;
 
+  String? _lang;
+
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final lang = context.locale.languageCode;
+    if (lang != _lang) {
+      _lang = lang;
+      _load();
+    }
   }
 
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final p = await _svc.post(widget.summary.slug);
+      final p = await _svc.post(widget.summary.slug, lang: _lang ?? 'en');
       if (mounted) setState(() => _post = p);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -109,7 +115,7 @@ class _BlogDetailScreenState extends State<BlogDetailScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       BlogTagChip(s.tag),
-                      if (s.readTime.isNotEmpty) _meta(theme, Icons.schedule_rounded, s.readTime),
+                      if (s.readMinutes > 0 || s.readTime.isNotEmpty) _meta(theme, Icons.schedule_rounded, blogReadTime(s)),
                       if (s.date != null) _meta(theme, Icons.calendar_today_rounded, blogDate(s.date)),
                       if (s.author.isNotEmpty) _meta(theme, Icons.person_outline_rounded, s.author),
                     ],

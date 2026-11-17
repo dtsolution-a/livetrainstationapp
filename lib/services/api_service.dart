@@ -227,8 +227,8 @@ class ApiService {
   }
 
   /// Live blog posts, as published from the website's admin panel (featured first, then newest).
-  Future<List<BlogSummary>> getBlogs() async {
-    final body = await _requestJson(Uri.parse('$siteBase/api/blogs'));
+  Future<List<BlogSummary>> getBlogs({String lang = 'en'}) async {
+    final body = await _requestJson(Uri.parse('$siteBase/api/blogs?lang=${Uri.encodeQueryComponent(lang)}'));
     final posts = (body['data'] as Map<String, dynamic>?)?['posts'] as List<dynamic>? ?? const [];
     return posts
         .whereType<Map<String, dynamic>>()
@@ -237,8 +237,8 @@ class ApiService {
         .toList();
   }
 
-  Future<BlogPost> getBlog(String slug) async {
-    final body = await _requestJson(Uri.parse('$siteBase/api/blogs/${Uri.encodeComponent(slug)}'));
+  Future<BlogPost> getBlog(String slug, {String lang = 'en'}) async {
+    final body = await _requestJson(Uri.parse('$siteBase/api/blogs/${Uri.encodeComponent(slug)}?lang=${Uri.encodeQueryComponent(lang)}'));
     return BlogPost.fromJson(body['data'] as Map<String, dynamic>);
   }
 

@@ -409,5 +409,6 @@
   "blogs_see_all": "সব দেখুন",
   "blogs_all": "সব",
   "blogs_empty": "এখনও কোনো লেখা নেই। শীঘ্রই আবার দেখুন!",
-  "blogs_open_web": "ওয়েবসাইটে খুলুন"
+  "blogs_open_web": "ওয়েবসাইটে খুলুন",
+  "blogs_min_read": "{} মিনিটে পড়ুন"
 }

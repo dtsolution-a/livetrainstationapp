@@ -22,17 +22,24 @@ class _BlogsScreenState extends State<BlogsScreen> {
   List<BlogSummary>? _posts;
   String? _error;
   String? _tag; // null = all
+  String? _lang;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final lang = context.locale.languageCode;
+    if (lang != _lang) {
+      _lang = lang;
+      _tag = null;
+      _load();
+    }
   }
 
   Future<void> _load({bool refresh = false}) async {
     if (!refresh) setState(() => _error = null);
     try {
-      final p = await _svc.posts(refresh: refresh);
+      final lang = _lang ?? 'en';
+      final p = await _svc.posts(lang: lang, refresh: refresh);
       if (!mounted) return;
       setState(() {
         _posts = p;

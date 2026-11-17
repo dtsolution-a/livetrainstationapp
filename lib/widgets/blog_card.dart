@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../models/blog_post.dart';
@@ -121,12 +122,12 @@ class BlogCard extends StatelessWidget {
                     Row(
                       children: [
                         BlogTagChip(post.tag),
-                        if (post.readTime.isNotEmpty) ...[
+                        if (post.readMinutes > 0 || post.readTime.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Icon(Icons.schedule_rounded, size: 13, color: muted),
                           const SizedBox(width: 3),
                           Flexible(
-                            child: Text(post.readTime,
+                            child: Text(blogReadTime(post),
                                 maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(fontSize: 11)),
                           ),
                         ],
@@ -157,3 +158,7 @@ class BlogCard extends StatelessWidget {
     );
   }
 }
+
+/// "5 min read" in the app's language (falls back to the server's English label).
+String blogReadTime(BlogSummary p) =>
+    p.readMinutes > 0 ? 'blogs_min_read'.tr(args: ['${p.readMinutes}']) : p.readTime;

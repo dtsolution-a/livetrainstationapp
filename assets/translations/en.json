@@ -409,5 +409,6 @@
   "blogs_see_all": "See all",
   "blogs_all": "All",
   "blogs_empty": "No articles yet. Check back soon!",
-  "blogs_open_web": "Open on website"
+  "blogs_open_web": "Open on website",
+  "blogs_min_read": "{} min read"
 }

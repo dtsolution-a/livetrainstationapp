@@ -22,17 +22,22 @@ class BlogHomeSection extends StatefulWidget {
 class _BlogHomeSectionState extends State<BlogHomeSection> {
   static const _count = 5;
   List<BlogSummary> _posts = const [];
+  String? _lang;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final lang = context.locale.languageCode;
+    if (lang != _lang) {
+      _lang = lang;
+      _load(lang);
+    }
   }
 
-  Future<void> _load() async {
+  Future<void> _load(String lang) async {
     try {
-      final all = await BlogService(context.read<ApiService>()).posts();
-      if (mounted) setState(() => _posts = all.take(_count).toList());
+      final all = await BlogService(context.read<ApiService>()).posts(lang: lang);
+      if (mounted && _lang == lang) setState(() => _posts = all.take(_count).toList());
     } catch (_) {
       // Optional section: hide quietly.
     }

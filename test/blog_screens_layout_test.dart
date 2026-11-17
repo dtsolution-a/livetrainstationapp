@@ -43,13 +43,13 @@ class _Api extends ApiService {
   ];
 
   @override
-  Future<List<BlogSummary>> getBlogs() async {
+  Future<List<BlogSummary>> getBlogs({String lang = 'en'}) async {
     if (fail) throw ApiException('Unable to fetch details right now.');
     return posts;
   }
 
   @override
-  Future<BlogPost> getBlog(String slug) async {
+  Future<BlogPost> getBlog(String slug, {String lang = 'en'}) async {
     final s = posts.firstWhere((p) => p.slug == slug);
     return BlogPost.fromJson({
       'slug': s.slug,
