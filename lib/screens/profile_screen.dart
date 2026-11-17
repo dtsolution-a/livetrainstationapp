@@ -281,6 +281,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   _settingsTile(
                     context,
+                    icon: Icons.support_agent_rounded,
+                    label: 'help_support'.tr(),
+                    onTap: () => _showHelpDialog(context),
+                  ),
+                  _settingsTile(
+                    context,
                     icon: Icons.privacy_tip_outlined,
                     label: 'privacy_policy'.tr(),
                     onTap: _openPrivacyPolicy,
@@ -295,6 +301,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
+    );
+  }
+
+  static const _supportEmails = ['help@livetrainstation.com', 'info@livetrainstation.com'];
+
+  Future<void> _mail(String address) async {
+    try {
+      await launchUrl(Uri(scheme: 'mailto', path: address, queryParameters: {'subject': 'Live Train Station'}));
+    } catch (_) {}
+  }
+
+  void _showHelpDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text('help_support'.tr()),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('help_support_msg'.tr()),
+            const SizedBox(height: 8),
+            for (final e in _supportEmails)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.mail_outline_rounded),
+                title: Text(e),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _mail(e);
+                },
+              ),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('close'.tr()))],
+      ),
     );
   }
 
