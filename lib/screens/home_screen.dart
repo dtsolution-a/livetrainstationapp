@@ -281,6 +281,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('please_enter_both_stations'.tr())));
                         }
                       },
+                      onVoiceRoute: (from, to, date) {
+                        final d = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                        _navigate(1, mode: 'search', query: '$from|$to|$d');
+                      },
                     ),
                     const SizedBox(height: 16),
                     _buildTrackAndCheckCard(context),

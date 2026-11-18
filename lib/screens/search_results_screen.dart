@@ -17,14 +17,17 @@ class SearchResultsScreen extends StatefulWidget {
   final String to;
   final List<TrainSearchResult> trains;
 
-  const SearchResultsScreen({super.key, required this.from, required this.to, required this.trains});
+  /// Journey date to show first (e.g. from a spoken request). Defaults to today.
+  final DateTime? initialDate;
+
+  const SearchResultsScreen({super.key, required this.from, required this.to, required this.trains, this.initialDate});
 
   @override
   State<SearchResultsScreen> createState() => _SearchResultsScreenState();
 }
 
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
-  DateTime? _selectedDate = DateTime.now();
+  late DateTime? _selectedDate = widget.initialDate ?? DateTime.now();
   final GlobalKey _upcomingTrainKey = GlobalKey();
   int _firstUpcomingIndex = -1;
 

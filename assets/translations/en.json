@@ -413,5 +413,14 @@
   "blogs_all": "All",
   "blogs_empty": "No articles yet. Check back soon!",
   "blogs_open_web": "Open on website",
-  "blogs_min_read": "{} min read"
+  "blogs_min_read": "{} min read",
+  "voice_title": "Voice search",
+  "voice_hint": "Tap the mic and say, for example “Jaipur to Kanpur on 13 December”",
+  "voice_listening": "Listening…",
+  "voice_processing": "Understanding…",
+  "voice_again": "Speak again",
+  "voice_unavailable": "Voice input isn't available. Allow the microphone and check that Google voice typing is installed.",
+  "voice_no_speech": "I didn't hear anything. Please try again.",
+  "voice_network": "Couldn't reach the server. Check your internet and try again.",
+  "voice_settings": "Open settings"
 }

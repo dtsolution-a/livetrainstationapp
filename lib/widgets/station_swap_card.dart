@@ -3,17 +3,23 @@ import 'package:flutter/material.dart';
 import 'premium_card.dart';
 import 'premium_button.dart';
 import 'station_field.dart';
+import 'voice_search_sheet.dart';
+import '../services/voice_search_service.dart';
 
 class StationSwapCard extends StatefulWidget {
   final String initialFrom;
   final String initialTo;
   final void Function(String from, String to) onSearch;
 
+  /// Called after a spoken request was understood (stations are already filled in). When null the mic is hidden.
+  final void Function(String from, String to, DateTime date)? onVoiceRoute;
+
   const StationSwapCard({
     super.key,
     this.initialFrom = '',
     this.initialTo = '',
     required this.onSearch,
+    this.onVoiceRoute,
   });
 
   @override
@@ -41,12 +47,32 @@ class _StationSwapCardState extends State<StationSwapCard> {
     });
   }
 
+  Future<void> _speak() async {
+    final VoiceRoute? r = await VoiceSearchSheet.show(context);
+    if (r == null || !mounted) return;
+    setState(() {
+      _from = r.fromCode;
+      _to = r.toCode;
+      _swapCounter++; // rebuilds both fields with the spoken stations
+    });
+    widget.onVoiceRoute?.call(r.fromCode, r.toCode, r.date);
+  }
+
   @override
   Widget build(BuildContext context) {
     return PremiumCard(
       margin: EdgeInsets.zero,
       child: Column(
         children: [
+          if (widget.onVoiceRoute != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _speak,
+                icon: const Icon(Icons.mic_rounded, size: 20),
+                label: Text('voice_title'.tr()),
+              ),
+            ),
           Stack(
             alignment: Alignment.center,
             children: [

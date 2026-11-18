@@ -26,6 +26,7 @@ class _SearchScreenState extends State<SearchScreen> {
   // Search Trains
   String _from = '';
   String _to = '';
+  DateTime? _voiceDate; // set when the route was spoken; consumed by the next search
 
   @override
   void initState() {
@@ -36,6 +37,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final parts = query.split('|');
       _from = parts[0];
       _to = parts.length > 1 ? parts[1] : '';
+      if (parts.length > 2) _voiceDate = DateTime.tryParse(parts[2]);
       WidgetsBinding.instance.addPostFrameCallback((_) => _search(context));
     }
   }
@@ -48,10 +50,12 @@ class _SearchScreenState extends State<SearchScreen> {
     FocusScope.of(context).unfocus();
     final from = _from.toUpperCase();
     final to = _to.toUpperCase();
+    final date = _voiceDate;
+    _voiceDate = null;
     final results = await context.read<SearchProvider>().searchTrains(from, to);
     if (results != null && context.mounted) {
       // Replace the search form so Back from the results returns to Home.
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => SearchResultsScreen(from: from, to: to, trains: results)));
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => SearchResultsScreen(from: from, to: to, trains: results, initialDate: date)));
     }
   }
 
@@ -75,6 +79,12 @@ class _SearchScreenState extends State<SearchScreen> {
               onSearch: (from, to) {
                 _from = from;
                 _to = to;
+                _search(context);
+              },
+              onVoiceRoute: (from, to, date) {
+                _from = from;
+                _to = to;
+                _voiceDate = date;
                 _search(context);
               },
             ),
