@@ -78,6 +78,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     labelText: 'enter_pnr_number'.tr(),
                     hintText: 'ten_digit_pnr'.tr(),
                     prefixIcon: Icons.confirmation_number_rounded,
+                    voiceDigits: true,
                   ),
                   const SizedBox(height: 24),
                   SizedBox(

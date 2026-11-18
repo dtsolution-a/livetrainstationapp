@@ -13,7 +13,19 @@ enum _Phase { starting, listening, processing, retry, unavailable }
 
 /// Bottom sheet: listens, sends the text to the server and pops with the understood [VoiceRoute].
 class VoiceSearchSheet extends StatefulWidget {
-  const VoiceSearchSheet({super.key});
+  /// Text-only mode just returns what was heard (for a single field); no server round trip.
+  final bool textOnly;
+  const VoiceSearchSheet({super.key, this.textOnly = false});
+
+  /// Fill one field by voice: returns the recognised text, or null if cancelled.
+  static Future<String?> showText(BuildContext context) {
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const VoiceSearchSheet(textOnly: true),
+    );
+  }
 
   static Future<VoiceRoute?> show(BuildContext context) {
     return showModalBottomSheet<VoiceRoute>(
@@ -147,6 +159,10 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
     _hardLimit?.cancel();
     _pulse.stop();
     _stt.stop(); // release the mic while the server thinks
+    if (widget.textOnly) {
+      Navigator.of(context).pop(_heard.trim());
+      return;
+    }
     setState(() => _phase = _Phase.processing);
     final result = await VoiceSearchService.parse(_heard, context.locale.languageCode);
     if (!mounted) return;
@@ -212,7 +228,7 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
             const SizedBox(height: 20),
             if (_heard.isNotEmpty && _phase != _Phase.unavailable)
               Text('“$_heard”', textAlign: TextAlign.center, style: theme.textTheme.titleMedium)
-            else if (_phase == _Phase.listening || _phase == _Phase.starting)
+            else if (!widget.textOnly && (_phase == _Phase.listening || _phase == _Phase.starting))
               Text('voice_hint'.tr(), textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
             if (_phase == _Phase.retry) ...[
               const SizedBox(height: 12),

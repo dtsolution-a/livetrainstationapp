@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../services/voice_search_service.dart';
+import 'voice_mic_button.dart';
+
 class PremiumTextField extends StatelessWidget {
   final TextEditingController controller;
   final String labelText;
@@ -9,6 +12,9 @@ class PremiumTextField extends StatelessWidget {
   final int? maxLength;
   final bool obscureText;
   final String? Function(String?)? validator;
+
+  /// Show a mic in the empty field that fills in the spoken digits (PNR, train number...).
+  final bool voiceDigits;
 
   const PremiumTextField({
     super.key,
@@ -20,6 +26,7 @@ class PremiumTextField extends StatelessWidget {
     this.maxLength,
     this.obscureText = false,
     this.validator,
+    this.voiceDigits = false,
   });
 
   @override
@@ -40,7 +47,13 @@ class PremiumTextField extends StatelessWidget {
         suffixIcon: ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller,
           builder: (context, value, child) {
-            if (value.text.isEmpty) return const SizedBox.shrink();
+            if (value.text.isEmpty) {
+              if (!voiceDigits) return const SizedBox.shrink();
+              return VoiceMicButton(onText: (t) {
+                final d = VoiceSearchService.digitsOnly(t);
+                controller.text = maxLength != null && d.length > maxLength! ? d.substring(0, maxLength!) : d;
+              });
+            }
             return IconButton(
               icon: const Icon(Icons.clear_rounded, size: 20),
               onPressed: () => controller.clear(),

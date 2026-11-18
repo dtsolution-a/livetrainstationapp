@@ -17,6 +17,8 @@ import '../widgets/ad_placeholder.dart';
 import '../widgets/location_disclosure_dialog.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
+import '../widgets/voice_mic_button.dart';
+import '../services/voice_search_service.dart';
 import '../widgets/search_sheets.dart';
 
 
@@ -624,6 +626,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     hintStyle: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
                     prefixIcon: Icon(Icons.search_rounded, color: theme.colorScheme.primary),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0), // Use 0 vertical since decoration handles it
+                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _searchController,
+                      builder: (context, value, _) {
+                        if (value.text.isNotEmpty) return const SizedBox.shrink();
+                        return VoiceMicButton(onText: (t) {
+                          // Say a 5-digit train number or a 10-digit PNR.
+                          final d = VoiceSearchService.digitsOnly(t);
+                          if (d.isEmpty) return;
+                          _searchController.text = d;
+                          if (d.length == 5 || d.length == 10) _handleQuickJump();
+                        });
+                      },
+                    ),
                   ),
                   keyboardType: TextInputType.number,
                   onSubmitted: (_) => _handleQuickJump(),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../services/station_lookup_service.dart';
 import 'suggestion_list.dart';
+import 'voice_mic_button.dart';
 
 /// Station code text field with offline autocomplete by name or code.
 /// After selecting a suggestion, shows "NDLS - New Delhi" in the field
@@ -13,12 +14,16 @@ class StationField extends StatefulWidget {
   final String? initialValue;
   final ValueChanged<String> onChanged;
 
+  /// Show a mic in the empty field (say "Jaipur"). Off where the card has its own route-level mic.
+  final bool voice;
+
   const StationField({
     super.key,
     required this.label,
     this.hint,
     this.initialValue,
     required this.onChanged,
+    this.voice = true,
   });
 
   @override
@@ -26,6 +31,19 @@ class StationField extends StatefulWidget {
 }
 
 class _StationFieldState extends State<StationField> {
+  /// "Jaipur" -> best matching station, written into the field as "JP - Jaipur".
+  Future<void> _fromVoice(String text, TextEditingController controller) async {
+    final lang = context.locale.languageCode;
+    final hits = await StationLookupService.instance.searchStations(text, lang: lang, limit: 1);
+    if (!mounted) return;
+    if (hits.isEmpty) {
+      controller.text = text; // let them fix it by hand / pick a suggestion
+      return;
+    }
+    controller.text = '${hits.first.code} - ${hits.first.name}';
+    widget.onChanged(hits.first.code);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Autocomplete<StationEntry>(
@@ -64,7 +82,10 @@ class _StationFieldState extends State<StationField> {
             suffixIcon: ValueListenableBuilder<TextEditingValue>(
               valueListenable: controller,
               builder: (context, value, child) {
-                if (value.text.isEmpty) return const SizedBox.shrink();
+                if (value.text.isEmpty) {
+                  if (!widget.voice) return const SizedBox.shrink();
+                  return VoiceMicButton(onText: (t) => _fromVoice(t, controller));
+                }
                 return IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 20),
                   onPressed: () {

@@ -48,6 +48,26 @@ class VoiceParseResult {
 class VoiceSearchService {
   VoiceSearchService._();
 
+  /// Digits from what was spoken, whatever script the recogniser wrote them in
+  /// ("1 2 9 5 1", "१२९५१", "12951" all become 12951).
+  static String digitsOnly(String text) {
+    const zeros = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66];
+    final out = StringBuffer();
+    for (final r in text.runes) {
+      if (r >= 0x30 && r <= 0x39) {
+        out.writeCharCode(r);
+        continue;
+      }
+      for (final z in zeros) {
+        if (r >= z && r <= z + 9) {
+          out.write(r - z);
+          break;
+        }
+      }
+    }
+    return out.toString();
+  }
+
   /// The website's `/api/voice/parse` understands the sentence (stations, direction, date) —
   /// the phone only turns speech into text and sends it.
   static Future<VoiceParseResult> parse(String text, String lang) async {
