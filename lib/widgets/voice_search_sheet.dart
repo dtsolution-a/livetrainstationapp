@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -34,6 +36,8 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
   String _heard = '';
   String _message = '';
   bool _handled = false;
+  Timer? _silenceTimer; // fires when the speaker has stopped, even if the recogniser never says "final"
+  Timer? _hardLimit;
 
   @override
   void initState() {
@@ -43,6 +47,8 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
 
   @override
   void dispose() {
+    _silenceTimer?.cancel();
+    _hardLimit?.cancel();
     _pulse.dispose();
     _stt.cancel();
     super.dispose();
@@ -66,6 +72,14 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
     }
     final localeId = VoiceSearchService.pickLocale(await _stt.locales(), lang);
     if (!mounted) return;
+    // Mark "listening" BEFORE starting: status events can arrive before listen() returns.
+    _pulse.repeat(reverse: true);
+    setState(() => _phase = _Phase.listening);
+    _hardLimit?.cancel();
+    _hardLimit = Timer(const Duration(seconds: 30), () {
+      if (_handled || !mounted) return;
+      _heard.trim().isNotEmpty ? _process() : _fail('voice_no_speech'.tr());
+    });
     await _stt.listen(
       onResult: _onResult,
       listenOptions: SpeechListenOptions(
@@ -77,19 +91,25 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
         pauseFor: const Duration(seconds: 3),
       ),
     );
-    if (!mounted) return;
-    _pulse.repeat(reverse: true);
-    setState(() => _phase = _Phase.listening);
   }
 
   void _onResult(SpeechRecognitionResult r) {
     if (!mounted || _handled) return;
     setState(() => _heard = r.recognizedWords);
-    if (r.finalResult && _heard.trim().isNotEmpty) _process();
+    if (_heard.trim().isEmpty) return;
+    if (r.finalResult) {
+      _process();
+      return;
+    }
+    // Partial text keeps arriving while they talk; ~1.6 s with nothing new = they are done.
+    _silenceTimer?.cancel();
+    _silenceTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (!_handled && mounted) _process();
+    });
   }
 
   void _onStatus(String status) {
-    if (!mounted || _handled || _phase != _Phase.listening) return;
+    if (!mounted || _handled) return;
     if (status == 'done' || status == 'notListening') {
       if (_heard.trim().isNotEmpty) {
         _process();
@@ -110,6 +130,8 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
 
   void _fail(String message) {
     _handled = true;
+    _silenceTimer?.cancel();
+    _hardLimit?.cancel();
     _pulse.stop();
     _stt.cancel();
     setState(() {
@@ -121,7 +143,10 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet> with SingleTickerPr
   Future<void> _process() async {
     if (_handled) return;
     _handled = true;
+    _silenceTimer?.cancel();
+    _hardLimit?.cancel();
     _pulse.stop();
+    _stt.stop(); // release the mic while the server thinks
     setState(() => _phase = _Phase.processing);
     final result = await VoiceSearchService.parse(_heard, context.locale.languageCode);
     if (!mounted) return;
