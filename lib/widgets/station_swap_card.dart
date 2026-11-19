@@ -64,15 +64,6 @@ class _StationSwapCardState extends State<StationSwapCard> {
       margin: EdgeInsets.zero,
       child: Column(
         children: [
-          if (widget.onVoiceRoute != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: _speak,
-                icon: const Icon(Icons.mic_rounded, size: 20),
-                label: Text('voice_title'.tr()),
-              ),
-            ),
           Stack(
             alignment: Alignment.center,
             children: [
@@ -129,13 +120,49 @@ class _StationSwapCardState extends State<StationSwapCard> {
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          // Revamped Gradient Search Button
-          GestureDetector(
+          const SizedBox(height: 16),
+          // Search (takes the width) + mic (square) share one row
+          Row(
+            children: [
+              Expanded(child: _searchButton(context)),
+              if (widget.onVoiceRoute != null) ...[
+                const SizedBox(width: 12),
+                _micButton(context),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _micButton(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Tooltip(
+      message: 'voice_title'.tr(),
+      child: GestureDetector(
+        onTap: _speak,
+        child: Container(
+          width: 54,
+          height: 54,
+          decoration: BoxDecoration(
+            color: primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: primary, width: 1.5),
+          ),
+          child: Icon(Icons.mic_rounded, color: primary, size: 26),
+        ),
+      ),
+    );
+  }
+
+  Widget _searchButton(BuildContext context) {
+    return GestureDetector(
             onTap: () => widget.onSearch(_from, _to),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              height: 54,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 gradient: LinearGradient(
@@ -171,9 +198,6 @@ class _StationSwapCardState extends State<StationSwapCard> {
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
+          );
   }
 }

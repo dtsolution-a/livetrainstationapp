@@ -11,13 +11,13 @@ import '../providers/alarm_provider.dart';
 import '../services/profile_service.dart';
 import '../services/history_service.dart';
 import '../services/lock_screen_service.dart';
-import '../theme/app_theme.dart';
 import '../widgets/active_alarm_card.dart';
 import '../widgets/ad_placeholder.dart';
 import '../widgets/location_disclosure_dialog.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
 import '../widgets/voice_mic_button.dart';
+import '../widgets/home_welcome_card.dart';
 import '../services/voice_search_service.dart';
 import '../widgets/search_sheets.dart';
 
@@ -43,6 +43,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// One side margin for the whole page so every block lines up.
+  static const double _pad = 20;
+
   final _searchController = TextEditingController();
   String _boardStation = '';
   int _boardFieldKey = 0;
@@ -128,7 +131,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final profile = _profile;
 
     final scaffold = Scaffold(
@@ -139,142 +141,30 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Premium Header
-              Container(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24), // Reduced top and bottom padding
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? [theme.colorScheme.surface, theme.colorScheme.surface]
-                        : [AppTheme.mint.withValues(alpha: 0.3), Colors.transparent],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
+              _buildTopBar(theme),
+              const SizedBox(height: 12),
+
+              // Greeting, name, cartoon, lock-screen switch
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _pad),
+                child: HomeWelcomeCard(
+                  greeting: _greeting,
+                  name: (profile != null && profile.name.isNotEmpty) ? L10n.displayName(profile.name) : 'traveller'.tr(),
+                  overLock: _showOverLock,
+                  onOverLock: _toggleLockScreen,
+                  onProfile: () => _navigate(4),
                 ),
+              ),
+              const SizedBox(height: 18),
+
+              // Blog highlights: slides by itself every 3 s
+              const BlogHomeSection(),
+
+              // The three ways to look something up, one under the other with equal gaps
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _pad),
                 child: Column(
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    _greeting,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.primary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Consumer<ThemeProvider>(
-                                  builder: (context, themeProvider, _) {
-                                    return Row(
-                                      children: [
-                                        GestureDetector(
-                                          onTap: () {
-                                            themeProvider.setTheme(isDark ? ThemeMode.light : ThemeMode.dark);
-                                          },
-                                          child: Icon(
-                                            isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                                            size: 20,
-                                            color: theme.colorScheme.primary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 5),
-                                        GestureDetector(
-                                          onTap: () => showLanguageSheet(context),
-                                          child: Image.asset(
-                                            'assets/images/translate_icon.png',
-                                            width: 30,
-                                            height: 28,
-                                            fit: BoxFit.contain,
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  }
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              (profile != null && profile.name.isNotEmpty) ? L10n.displayName(profile.name) : 'traveller'.tr(),
-                              style: theme.textTheme.displayMedium,
-                            ),
-                            const SizedBox(height: 10),
-                            // Over-lock-screen toggle
-                            Container(
-                              padding: const EdgeInsets.only(left: 12, right: 2),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.screen_lock_portrait_rounded, size: 16, color: theme.colorScheme.primary),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'show_over_lock_screen'.tr(),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  Transform.scale(
-                                    scale: 0.75,
-                                    child: Switch(
-                                      value: _showOverLock,
-                                      onChanged: _toggleLockScreen,
-                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () => _navigate(4),
-                          child: Image.asset(
-                            'assets/images/asw.png',
-                            height: 135,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                profile?.initials ?? '?',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-
-                    // From / To Card
                     StationSwapCard(
                       onSearch: (from, to) {
                         if (from.isNotEmpty && to.isNotEmpty) {
@@ -283,14 +173,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('please_enter_both_stations'.tr())));
                         }
                       },
-                      onVoiceRoute: (from, to, date) {
-                        final d = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-                        _navigate(1, mode: 'search', query: '$from|$to|$d');
-                      },
+                      onVoiceRoute: (from, to, date) => _navigate(1, mode: 'search', query: '$from|$to|${_ymd(date)}'),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _buildTrackAndCheckCard(context),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _buildStationBoardCard(context),
                   ],
                 ),
@@ -300,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 builder: (context, alarm, _) {
                   if (!alarm.isActive) return const SizedBox.shrink();
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+                    padding: const EdgeInsets.fromLTRB(_pad, 14, _pad, 0),
                     child: ActiveAlarmCard(
                       alarm: alarm,
                       onTap: () => _navigate(2, mode: 'train', query: alarm.trainNo),
@@ -309,39 +196,36 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
 
+              const SizedBox(height: 24),
 
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                padding: const EdgeInsets.symmetric(horizontal: _pad),
                 child: Text('quick_access'.tr(), style: theme.textTheme.titleLarge),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                padding: const EdgeInsets.symmetric(horizontal: _pad),
                 child: GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 4,
+                  crossAxisCount: 3,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.85,
+                  childAspectRatio: 1.25,
                   children: [
                     _buildQuickCard(context, 'search_trains'.tr(), Icons.search_rounded, () => _navigate(1, mode: 'search')),
                     _buildQuickCard(context, 'live_train_status'.tr(), Icons.online_prediction_rounded, () => _navigate(2, mode: 'train')),
                     _buildQuickCard(context, 'pnr_status'.tr(), Icons.credit_card_rounded, () => _navigate(3)),
-                    _buildQuickCard(context, 'settings'.tr(), Icons.person_rounded, () => _navigate(4)),
                     _buildQuickCard(context, 'seats_fare_title'.tr(), Icons.event_seat_rounded, _openSeatsFare),
                     _buildQuickCard(context, 'blogs_title'.tr(), Icons.menu_book_rounded, _openBlogs),
+                    _buildQuickCard(context, 'settings'.tr(), Icons.person_rounded, () => _navigate(4)),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
 
               _buildRecentHistorySection(context, theme),
-
-              const SizedBox(height: 16),
-
-              const BlogHomeSection(),
             ],
           ),
         ),
@@ -358,6 +242,45 @@ class _HomeScreenState extends State<HomeScreen> {
     return scaffold;
   }
 
+
+  String _ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Brand on the left, theme + language on the right (they used to hang off the greeting).
+  Widget _buildTopBar(ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_pad, 12, _pad, 0),
+      child: Row(
+        children: [
+          Image.asset('assets/images/logo.png', height: 30, errorBuilder: (_, _, _) => Icon(Icons.train_rounded, color: theme.colorScheme.primary)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'app_title'.tr(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: theme.colorScheme.primary),
+            ),
+          ),
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) => IconButton(
+              tooltip: isDark ? 'light_mode'.tr() : 'dark_mode'.tr(),
+              onPressed: () => themeProvider.setTheme(isDark ? ThemeMode.light : ThemeMode.dark),
+              icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 22, color: theme.colorScheme.primary),
+            ),
+          ),
+          GestureDetector(
+            onTap: () => showLanguageSheet(context),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Image.asset('assets/images/translate_icon.png', width: 30, height: 28, fit: BoxFit.contain),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _openBlogs() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlogsScreen()));
@@ -376,12 +299,17 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: theme.colorScheme.primary, size: 24),
+          Icon(icon, color: theme.colorScheme.primary, size: 28),
           const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelLarge?.copyWith(fontSize: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelLarge?.copyWith(fontSize: 11, height: 1.2),
+            ),
           ),
         ],
       ),
@@ -395,12 +323,12 @@ class _HomeScreenState extends State<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          padding: const EdgeInsets.symmetric(horizontal: _pad),
           child: Text('recent_history'.tr(), style: theme.textTheme.titleLarge),
         ),
         const SizedBox(height: 16),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          padding: const EdgeInsets.symmetric(horizontal: _pad),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -416,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 16),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          padding: const EdgeInsets.symmetric(horizontal: _pad),
           child: _buildHistoryContent(theme),
         ),
       ],
