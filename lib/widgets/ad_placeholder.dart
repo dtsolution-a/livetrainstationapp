@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -26,6 +27,8 @@ class _AdPlaceholderState extends State<AdPlaceholder> {
   NativeAd? _nativeAd;
   AdWidget? _adWidget;
   bool _isLoaded = false;
+  Timer? _retryTimer;
+  int _failures = 0; // consecutive failed requests (drives the retry back-off)
 
   static String? _cachedBannerId;
   static String? _cachedNativeId;
@@ -110,16 +113,18 @@ class _AdPlaceholderState extends State<AdPlaceholder> {
         ),
         listener: NativeAdListener(
           onAdLoaded: (ad) {
-            debugPrint('$ad loaded.');
+            if (!mounted) {
+              ad.dispose();
+              return;
+            }
+            debugPrint('[ads] native loaded');
+            _failures = 0;
             setState(() {
-              _adWidget = AdWidget(ad: _nativeAd!);
+              _adWidget = AdWidget(ad: ad as NativeAd);
               _isLoaded = true;
             });
           },
-          onAdFailedToLoad: (ad, err) {
-            debugPrint('NativeAd failed to load: $err');
-            ad.dispose();
-          },
+          onAdFailedToLoad: _onFailed,
         ),
       )..load();
       return;
@@ -139,22 +144,44 @@ class _AdPlaceholderState extends State<AdPlaceholder> {
       size: size,
       listener: BannerAdListener(
         onAdLoaded: (ad) {
-          debugPrint('$ad loaded.');
+          if (!mounted) {
+            ad.dispose();
+            return;
+          }
+          debugPrint('[ads] banner loaded');
+          _failures = 0;
           setState(() {
-            _adWidget = AdWidget(ad: _bannerAd!);
+            _adWidget = AdWidget(ad: ad as BannerAd);
             _isLoaded = true;
           });
         },
-        onAdFailedToLoad: (ad, err) {
-          debugPrint('BannerAd failed to load: $err');
-          ad.dispose();
-        },
+        onAdFailedToLoad: _onFailed,
       ),
     )..load();
   }
 
+  /// A failed request leaves nothing on screen (no grey "loading" box) and is retried a few times
+  /// with a growing pause, since "no fill" often clears up a minute later.
+  void _onFailed(Ad ad, LoadAdError err) {
+    debugPrint('[ads] ${widget.type.name} failed: code ${err.code} (${err.domain}) ${err.message}');
+    ad.dispose();
+    _bannerAd = null;
+    _nativeAd = null;
+    _adWidget = null;
+    if (!mounted) return;
+    if (_isLoaded) setState(() => _isLoaded = false);
+    if (_failures >= 3) return;
+    final delay = Duration(seconds: const [20, 60, 120][_failures]);
+    _failures++;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(delay, () {
+      if (mounted) _loadAd();
+    });
+  }
+
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _bannerAd?.dispose();
     _nativeAd?.dispose();
     super.dispose();
@@ -185,42 +212,7 @@ class _AdPlaceholderState extends State<AdPlaceholder> {
       }
     }
 
-    // Fallback if ad is loading or failed
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
-    final Color textColor = isDark ? Colors.white70 : Colors.black54;
-
-    return Container(
-      width: double.infinity,
-      height: widget.height < 50 ? 50 : widget.height,
-      margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.5)),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              height: 24, 
-              width: 24, 
-              child: CircularProgressIndicator(strokeWidth: 2, color: textColor),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Loading Ad...',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    // Not loaded yet (or failed): take no space at all. The slot appears only once there is an ad to show.
+    return const SizedBox.shrink();
   }
 }
