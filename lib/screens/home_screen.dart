@@ -17,7 +17,7 @@ import '../widgets/location_disclosure_dialog.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/station_swap_card.dart';
 import '../widgets/voice_mic_button.dart';
-import '../widgets/home_welcome_card.dart';
+import '../widgets/home_hero_slider.dart';
 import '../services/voice_search_service.dart';
 import '../widgets/search_sheets.dart';
 
@@ -31,7 +31,6 @@ import 'profile_screen.dart';
 import '../widgets/language_picker.dart';
 import 'seats_fare_screen.dart';
 import 'blogs_screen.dart';
-import '../widgets/blog_home_section.dart';
 
 import '../providers/theme_provider.dart';
 
@@ -144,21 +143,15 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildTopBar(theme),
               const SizedBox(height: 12),
 
-              // Greeting, name, cartoon, lock-screen switch
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _pad),
-                child: HomeWelcomeCard(
-                  greeting: _greeting,
-                  name: (profile != null && profile.name.isNotEmpty) ? L10n.displayName(profile.name) : 'traveller'.tr(),
-                  overLock: _showOverLock,
-                  onOverLock: _toggleLockScreen,
-                  onProfile: () => _navigate(4),
-                ),
+              // One slider: welcome first, then the latest blog posts (moves on by itself every 3 s)
+              HomeHeroSlider(
+                greeting: _greeting,
+                name: (profile != null && profile.name.isNotEmpty) ? L10n.displayName(profile.name) : 'traveller'.tr(),
+                overLock: _showOverLock,
+                onOverLock: _toggleLockScreen,
+                onProfile: () => _navigate(4),
               ),
               const SizedBox(height: 18),
-
-              // Blog highlights: slides by itself every 3 s
-              const BlogHomeSection(),
 
               // The three ways to look something up, one under the other with equal gaps
               Padding(
@@ -253,7 +246,12 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(_pad, 12, _pad, 0),
       child: Row(
         children: [
-          Image.asset('assets/images/logo.png', height: 30, errorBuilder: (_, _, _) => Icon(Icons.train_rounded, color: theme.colorScheme.primary)),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(10)),
+            child: Icon(Icons.train_rounded, size: 19, color: theme.colorScheme.onPrimary),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
