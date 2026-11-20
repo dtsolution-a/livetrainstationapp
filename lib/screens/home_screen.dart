@@ -246,13 +246,13 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(_pad, 12, _pad, 0),
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(10)),
-            child: Icon(Icons.train_rounded, size: 19, color: theme.colorScheme.onPrimary),
+          Image.asset(
+            'assets/images/logo.png',
+            height: 36,
+            cacheHeight: 144,
+            errorBuilder: (_, _, _) => Icon(Icons.train_rounded, size: 28, color: theme.colorScheme.primary),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               'app_title'.tr(),
