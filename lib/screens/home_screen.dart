@@ -498,6 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: 'search_station'.tr(),
                   hint: 'enter_station_name'.tr(),
                   onChanged: (v) => _boardStation = v,
+                  onVoicePicked: _openStationBoard, // say "Jaipur" and the board opens
                 ),
               ),
               const SizedBox(width: 12),

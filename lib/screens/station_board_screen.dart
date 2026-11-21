@@ -112,12 +112,16 @@ class _StationBoardScreenState extends State<StationBoardScreen> {
                     hint: 'enter_station_name'.tr(),
                     initialValue: _code,
                     onChanged: (v) => _code = v,
+                    onVoicePicked: _load, // say the station and the board loads
                   ),
                   const SizedBox(height: 12),
                   StationField(
                     label: 'to_station'.tr(),
                     hint: 'board_to_optional'.tr(),
                     onChanged: (v) => _to = v,
+                    onVoicePicked: () {
+                      if (_code.isNotEmpty) _load(); // destination spoken after the station: filter right away
+                    },
                   ),
                   const SizedBox(height: 12),
                   Wrap(

@@ -17,6 +17,10 @@ class StationField extends StatefulWidget {
   /// Show a mic in the empty field (say "Jaipur"). Off where the card has its own route-level mic.
   final bool voice;
 
+  /// Called right after a spoken station was matched and filled in, so the screen can go straight to
+  /// its search (like the train and PNR fields do). Not called when nothing matched.
+  final VoidCallback? onVoicePicked;
+
   const StationField({
     super.key,
     required this.label,
@@ -24,6 +28,7 @@ class StationField extends StatefulWidget {
     this.initialValue,
     required this.onChanged,
     this.voice = true,
+    this.onVoicePicked,
   });
 
   @override
@@ -42,6 +47,7 @@ class _StationFieldState extends State<StationField> {
     }
     controller.text = '${hits.first.code} - ${hits.first.name}';
     widget.onChanged(hits.first.code);
+    widget.onVoicePicked?.call();
   }
 
   @override
