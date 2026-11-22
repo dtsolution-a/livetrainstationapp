@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/l10n.dart';
 import '../utils/app_languages.dart';
@@ -25,11 +26,15 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _profileService = ProfileService();
   UserProfile? _profile;
+  String _version = '';
 
   @override
   void initState() {
     super.initState();
     _load();
+    PackageInfo.fromPlatform().then((p) {
+      if (mounted) setState(() => _version = p.version);
+    }).catchError((_) {});
   }
 
   Future<void> _load() async {
@@ -295,7 +300,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     context,
                     icon: Icons.verified_outlined,
                     label: 'app_version'.tr(),
-                    trailingText: '1.0.0',
+                    trailingText: _version,
                     onTap: null,
                   ),
                 ],
@@ -379,7 +384,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   Text(
-                    '${'app_version'.tr()}: 1.0.0',
+                    '${'app_version'.tr()}: $_version',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppTheme.mutedColor(context),
                     ),
