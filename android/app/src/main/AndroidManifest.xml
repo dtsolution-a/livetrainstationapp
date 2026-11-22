@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.livetrainstation.raiilsaathi">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Voice search is optional: without this line Play treats a microphone as REQUIRED and hides the app
+         from phones/tablets/TVs that have none. The mic button copes with a missing recogniser. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     
     <!-- Permissions for Smart Destination Alarm & Lock Screen Overlay -->
